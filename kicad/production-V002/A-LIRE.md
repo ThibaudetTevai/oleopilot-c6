@@ -88,7 +88,7 @@ de payer :
   (67 € de plus, voir la [liste d'achat](../achats-V002/achats-V002.md)). JLCPCB peut demander des rails ou un panneau
   (carte de 60 mm de large). Cocher la confirmation du placement (0,45 $).
 - **Montage maison** (tu soudes aussi les CMS) : commander seulement les PCB, sans assemblage ; pochoir en option.
-  Pièces chez Mouser : § 3 de la [liste d'achat](../achats-V002/achats-V002.md).
+  Pièces chez TME, sauf F1 et F2 chez Mouser : § 3 de la [liste d'achat](../achats-V002/achats-V002.md).
 - Après l'envoi de la BOM et du CPL, ouvre l'aperçu de placement et contrôle chaque pièce du tableau ci-dessus.
 - En principe, le pochoir dépose aussi de la pâte sur U1, F1 et F2, que JLCPCB ne pose pas : leurs pastilles
   arriveront étamées.

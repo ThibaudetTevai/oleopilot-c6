@@ -17,7 +17,7 @@ Documents utiles : [schéma](production-V002/radiateur-acova-schema-V002.pdf),
 - [ ] Multimètre (continuité, diode, résistance, tension continue).
 - [ ] Oscilloscope (sondes 1:1 / 10:1), pince de masse **uniquement** sur TP1, TP2 ou TP3 (GND TBTS).
 - [ ] Câble USB-C de données, et si possible un testeur de courant USB.
-- [ ] Sonde DS18B20 (J3), module LCD 1,47" (J6), antenne FPC sur le connecteur IPEX de U1.
+- [ ] Sonde CTN 10 kΩ (J3), module LCD 1,47" (J6), antenne FPC sur le connecteur IPEX de U1.
 - [ ] Pour l'étape 7 seulement : transformateur d'isolement, prise avec différentiel 30 mA, pince ampèremétrique,
       diode 1N4007 pour simuler le fil pilote, idéalement un mégohmmètre 500 V.
 
@@ -26,8 +26,8 @@ barrière) = GND ; **J2.1** = +3V3, **J2.2** = GND ; borne + de **C1** = +5V.
 
 ## 0. Montage maison des CMS (seulement si JLCPCB ne les a pas posés)
 
-Pièces et remplaçants : § 3 de la [liste d'achat](achats-V002/achats-V002.md) (J1 GCT USB4105-GF-A, U2 TLV1117LV33,
-Q2 PJA3400, D4 et D6 CDSOD323-T03C).
+Pièces et remplaçants : § 3 de la [liste d'achat](achats-V002/achats-V002.md) (façon C, chez TME : J1 GCT USB4105-GF-A,
+U2 TLV1117LV33DCYR, D4 et D6 CDSOD323-T03C, D5 USBLC6-2SC6Y, C12 22 µF 10 V ; F1 et F2 chez Mouser).
 
 - [ ] Panne fine, flux pâteux, tresse, brucelles, loupe. Une valeur de composant à la fois, en la cochant sur la
       nomenclature ; les 0805 ne portent aucun marquage.
@@ -89,7 +89,8 @@ Ordre conseillé : du plus bas au plus haut.
 - [ ] **LED** : IO11 → vert, IO20 → rouge (environ 3 mA chacune).
 - [ ] **Potentiomètres** : tension sur C7 (MODE, IO2) et C8 (TEMP, IO3) de 0 V à ≈ 3,0 V sur toute la course ;
       la valeur lue par l'ADC suit.
-- [ ] **Sonde DS18B20** sur J3 (1 = +3V3, 2 = données, 3 = GND) : température plausible (± 1 °C).
+- [ ] **Sonde CTN** sur J3.2 et J3.3 (J3.1 libre) : ≈ 2,40 V sur J3.2 à 20 °C ; température plausible (± 1 °C)
+      avec B = 3977 dans le firmware (sonde TEWA).
 - [ ] **Sonde débranchée** : le programme la détecte en défaut (valeur brute hors de −10 à +60 °C).
 - [ ] **CTN du corps** (option, J4) : tension cohérente sur C6.
 - [ ] **Écran** sur J6 (entretoises nylon H3 à H6) : affichage, rétroéclairage commandé par IO22.

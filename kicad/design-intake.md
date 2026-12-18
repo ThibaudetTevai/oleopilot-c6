@@ -466,8 +466,9 @@ de bring up », « photos avec et sans écran et sans antenne », « la BOM et o
 - Mise en service : `Mise-en-service-V002.md` (8 étapes à cocher, fiche de résultats).
 - Photos 3D : page « Photos 3D (sans antenne) » du PDF d'assemblage KiBot (dessus et 3/4, avec et sans écran).
 - Achats : `achats-V002/` (fiche et classeur à formules), généré par `outils/achats/generer_achats.py`. Budget TTC
-  (vernis blanc) : façon A, JLCPCB monte les CMS : 203,17 € pour 1 carte, 249,92 € pour 2 ; façon B, montage maison
-  avec toute l'électronique chez Mouser : 137,00 € et 169,08 €.
+  (vernis blanc) avant optimisation : façon A, JLCPCB monte les CMS : 203,17 € pour 1 carte, 249,92 € pour 2 ; façon B,
+  montage maison avec toute l'électronique chez Mouser : 137,00 € et 169,08 € (voir la section suivante pour la
+  version optimisée et la douane de 2026).
 - Montage maison : remplaçants Mouser de même boîtier et même brochage, non reportés dans le schéma (références
   JLCPCB conservées) : J1 GCT USB4105-GF-A (±0,05 mm de l'empreinte HRO), U2 TLV1117LV33DCYR, Q2 PJA3400,
   D4 et D6 CDSOD323-T03C, C12 GRM21BR61E226ME44L.
@@ -476,3 +477,29 @@ de bring up », « photos avec et sans écran et sans antenne », « la BOM et o
 - **Écran** : le modèle 3D et les trous H3 à H6 (32 × 25 mm) visent un module générique 1,47" ST7789V3 à 8 broches au
   pas de 2,54, dans l'ordre de J6 (GND, VCC, SCL, SDA, RES, DC, CS, BLK). Le Waveshare 22224 ne convient pas
   (connecteur PH2.0, 22 × 38,5 mm). INCOMPLETE : entraxe des trous du module acheté à vérifier.
+
+## Optimisation de la nomenclature (18/12/2026, soir)
+State: decided (sonde, fournisseurs) / hypothesis (prix, stocks) — Source : demande de l'utilisateur du 18/12
+(« optimiser la BOM… le relais coûte cher et le fusible aussi, l'antenne sur AliExpress, la sonde J3 une PT100 ou un
+truc du genre, PS1 une version moins chère ») ; formulaire : sonde « ctn ».
+
+- **Sonde J3 = CTN 10 kΩ** (TEWA TT02-10KC3, IP68, B = 3977, 1,5 m), entre J3.2 et J3.3, J3.1 libre. Une PT100
+  donnerait 0,26 mV/°C sur ce montage : il faudrait un MAX31865 (modification de la carte). Contrôle de l'ADC : l'ESP32-C6
+  mesure de 0 à 3 300 mV à 12 dB (±40 mV, fiche technique) ; avec R8 = 4,7 kΩ vers 3,3 V, J3.2 vaut 2,90 V à 0 °C,
+  2,40 V à 20 °C et 1,14 V à 40 °C (≈ 30 mV/°C) : **R8 inchangée**, rien à modifier sur la carte.
+- **Relais** : Hongfa HF115F/005-1HS3(A) vérifié sur la fiche technique : même boîtier (29 × 12,7 × 15,7), isolement
+  renforcé VDE 0700/0631, 5 kV, 10 mm de ligne de fuite, UL/VDE/CQC, bobine 400 mW ; grille 7,56 × 20,16 × 5,04 mm
+  (empreinte G2RL : 7,5 × 20 × 5) : écart ≤ 0,1 mm une fois centré, pattes 0,5 × 0,8 mm dans des trous de 1,3 mm
+  (coin à 0,573 mm du centre pour un rayon de 0,65 mm). Compatible, mais seul gain ≈ 0,5 € : Omron conservé (TME).
+- **PS1** : Mean Well IRM-03-5 conservé, acheté chez TME (4,80 € HT). Hi-Link HLK-PM01 écarté : brochage différent
+  (entrées à 5 mm, sorties à 15,4 mm, 29,4 mm de long) et pas d'homologation de sécurité fiable.
+- **Fusibles** : F1 (Schurter 3403.0285.11) et F2 (Bourns SF-2410SP050W-2) introuvables au détail ailleurs que chez
+  Mouser et DigiKey (TME : F1 attendu le 15/01/2027, F2 retiré ; Farnell : F1 par 500). Les remplacer obligerait à
+  changer les empreintes (nouvelle version de la carte).
+- **Douane UE 2026** : colis de Chine = 3 € de droit par catégorie de produit (1/7/2026) + 2 € de frais de dossier UE
+  par ligne (1/11/2026). Un kit de composants LCSC paierait ≈ 50 € : abandonné ; antenne et sonde AliExpress non plus
+  rentables. TME (Pologne) : 7,08 € TTC de port, sans douane, vente aux particuliers.
+- **Façon C retenue (montage maison)** : PCB nus JLCPCB + tout chez TME + F1 et F2 chez Mouser + écran AliExpress :
+  112,53 € pour 1 carte, 157,75 € pour 2 (façon B, tout Mouser : 139,00 € et 171,08 €). Remplaçants chez TME (même
+  boîtier, même brochage, schéma inchangé) : J1 GCT USB4105-GF-A, U2 TLV1117LV33DCYR, D4 et D6 CDSOD323-T03C,
+  D5 USBLC6-2SC6Y (version automobile), C12 22 µF 10 V CL21A226MPQNNNE ; Q2 = vrai AO3400A. TP1 à TP3 et J2 facultatifs.
