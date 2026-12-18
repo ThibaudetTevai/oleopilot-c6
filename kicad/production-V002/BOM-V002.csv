@@ -1,0 +1,47 @@
+Designator,Quantite,Valeur,Empreinte,LCSC,MPN,Pose
+C1,1,470u,Capacitor_THT:CP_Radial_D8.0mm_P3.50mm,,"470 uF 10 V 105 C faible ESR, D8 P3,5",a la main
+"C2,C11",2,10u,Capacitor_SMD:C_0805_2012Metric,C15850,CL21A106KAYNNNE,JLCPCB
+"C6,C7,C8,C14",4,100nF,Capacitor_SMD:C_0805_2012Metric,C49678,,JLCPCB
+C12,1,22u,Capacitor_SMD:C_0805_2012Metric,C45783,CL21A226MAQNNNE,JLCPCB
+C13,1,1u,Capacitor_SMD:C_0805_2012Metric,C28323,,JLCPCB
+CN1,1,Fil pilote,radiateur:Faston_6.35mm_2Pins_P5.08mm_Vertical,,,a la main
+CN2,1,Phase,radiateur:Faston_6.35mm_2Pins_P5.08mm_Vertical,,,a la main
+CN3,1,Resist. 1,radiateur:Faston_6.35mm_2Pins_P5.08mm_Vertical,,,a la main
+CN4,1,Resist. 2,radiateur:Faston_6.35mm_2Pins_P5.08mm_Vertical,,,a la main
+CN5,1,Neutre,radiateur:Faston_6.35mm_2Pins_P5.08mm_Vertical,,,a la main
+"D1,D3",2,SS14,Diode_SMD:D_SMA,C2480,,JLCPCB
+D2,1,1N4148W,Diode_SMD:D_SOD-123,C81598,,JLCPCB
+D4,1,PESD3V3S1BA (option),Diode_SMD:D_SOD-323,C7472904,,JLCPCB
+D5,1,USBLC6-2SC6,Package_TO_SOT_SMD:SOT-23-6,C2827654,USBLC6-2SC6,JLCPCB
+D6,1,PESD3V3S1BA,Diode_SMD:D_SOD-323,C7472904,PESD3V3S1BA,JLCPCB
+F1,1,"T12,5A 250V",radiateur:Fuse_Schurter_UMT-H_5.3x16mm,,"Schurter UMT-H 3403.0285.11 (CMS soude, T 12,5 A 250 V, coupure 1000 A)",a la main
+F2,1,T500mA 250V,Fuse:Fuse_Littelfuse-NANO2-451_453,C1972859,"Bourns SF-2410SP050W-2 (T 500 mA 250 V, coupure 100 A)",a la main
+J1,1,USB-C,Connector_USB:USB_C_Receptacle_HRO_TYPE-C-31-M-12,C165948,,JLCPCB
+J2,1,PROG UART0,Connector_PinHeader_2.54mm:PinHeader_1x06_P2.54mm_Vertical,,,a la main
+J3,1,Sonde ambiance,"TerminalBlock_Phoenix:TerminalBlock_Phoenix_PT-1,5-3-3.5-H_1x03_P3.50mm_Horizontal",,,a la main
+J4,1,CTN corps (option),"TerminalBlock_Phoenix:TerminalBlock_Phoenix_PT-1,5-2-3.5-H_1x02_P3.50mm_Horizontal",,,a la main
+J6,1,"LCD 1.47"" Paysage",Connector_PinSocket_2.54mm:PinSocket_1x08_P2.54mm_Vertical,,,a la main
+LD1,1,Bicolore vert-rouge (origine),LED_THT:LED_D3.0mm-3,,,a la main
+PS1,1,IRM-03-5,Converter_ACDC:Converter_ACDC_MeanWell_IRM-03-xx_THT,,,a la main
+PT1,1,22k MODE (PT-10 d'origine),Potentiometer_THT:Potentiometer_Piher_PT-10-H01_Horizontal,,,a la main
+PT2,1,22k TEMP (PT-10 d'origine),Potentiometer_THT:Potentiometer_Piher_PT-10-H01_Horizontal,,,a la main
+Q2,1,AO3400A,Package_TO_SOT_SMD:SOT-23,C20917,,JLCPCB
+"R4,R5",2,100k,Resistor_SMD:R_2512_6332Metric,C2077706,CRCW2512100KFKEG,JLCPCB
+"R6,R7,R21,R26",4,10k,Resistor_SMD:R_0805_2012Metric,C17414,,JLCPCB
+R8,1,"4,7k 1%",Resistor_SMD:R_0805_2012Metric,C17673,,JLCPCB
+R9,1,"2,2k 1%",Resistor_SMD:R_0805_2012Metric,C17520,,JLCPCB
+"R10,R11",2,"2,2k",Resistor_SMD:R_0805_2012Metric,C17520,,JLCPCB
+"R13,R20",2,100,Resistor_SMD:R_0805_2012Metric,C17408,,JLCPCB
+R14,1,"4,7k",Resistor_SMD:R_0805_2012Metric,C17673,,JLCPCB
+R15,1,390,Resistor_SMD:R_0805_2012Metric,C17655,,JLCPCB
+R16,1,470,Resistor_SMD:R_0805_2012Metric,C17710,,JLCPCB
+"R22,R23",2,22,Resistor_SMD:R_0805_2012Metric,C17561,,JLCPCB
+"R24,R25",2,"5,1k",Resistor_SMD:R_0805_2012Metric,C27834,,JLCPCB
+RL1,1,G2RL-1A-E 5VDC,Relay_THT:Relay_SPST_Omron_G2RL-1A-E,,,a la main
+RV1,1,S07K275,Varistor:RV_Disc_D7mm_W4.5mm_P5mm,,,a la main
+SW1,1,RST,Button_Switch_SMD:SW_SPST_B3U-1000P,C231329,,JLCPCB
+SW2,1,BOOT,Button_Switch_SMD:SW_SPST_B3U-1000P,C231329,,JLCPCB
+"TP1,TP2,TP3",3,GND_TP,radiateur:TestPoint_Turret_Keystone_1502-2,,,a la main
+U1,1,ESP32-C6-WROOM-1U-N8,radiateur:ESP32-C6-WROOM-1,C18212191,ESP32-C6-WROOM-1U-N8,a la main
+U2,1,AMS1117-3.3,Package_TO_SOT_SMD:SOT-223-3_TabPin2,C6186,,JLCPCB
+"U4,U5",2,PC817C,Package_DIP:SMDIP-4_W9.53mm_Clearance8mm,C109227,LTV-817S-TA1-C,JLCPCB

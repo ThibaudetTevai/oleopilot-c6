@@ -1,0 +1,4 @@
+Testpoint Ref.,Net,Net Class,X,Y,Side,Pad Type,Value,Footprint
+TP1,GND,"SELV,Default",6.0000,118.5500,top,THRU,GND_TP,TestPoint_Turret_Keystone_1502-2
+TP2,GND,"SELV,Default",54.0000,116.2000,top,THRU,GND_TP,TestPoint_Turret_Keystone_1502-2
+TP3,GND,"SELV,Default",42.0500,69.0500,top,THRU,GND_TP,TestPoint_Turret_Keystone_1502-2

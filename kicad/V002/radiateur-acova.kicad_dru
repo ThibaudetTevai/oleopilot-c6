@@ -1,0 +1,51 @@
+(version 1)
+
+# Isolement 230 V (classe MAINS) / tres basse tension.
+# Vise tout reseau nomme hors classe MAINS (donc aussi /EN et /GPIO8, absents de la classe SELV).
+(rule "isolement_fuite"
+  (constraint creepage (min 8mm))
+  (condition "(A.hasNetclass('MAINS') && !B.hasNetclass('MAINS') && B.NetName != '') || (B.hasNetclass('MAINS') && !A.hasNetclass('MAINS') && A.NetName != '')"))
+
+(rule "isolement_air"
+  (constraint clearance (min 6mm))
+  (condition "(A.hasNetclass('MAINS') && !B.hasNetclass('MAINS') && B.NetName != '') || (B.hasNetclass('MAINS') && !A.hasNetclass('MAINS') && A.NetName != '')"))
+
+# Neutre et anodes des LED du fil pilote (bornees a +/-1,2 V par U4/U5 tete-beche) : moins de 2 V entre eux
+(rule "meme_potentiel_neutre"
+  (constraint clearance (min 0.5mm))
+  (condition "(A.NetName == '/AC_N' || A.NetName == '/AC_FP_LED') && (B.NetName == '/AC_N' || B.NetName == '/AC_FP_LED')"))
+
+# Pas propre du module PS1 (fiche Mean Well) entre ses broches 230 V
+(rule "broches_internes_PS1"
+  (constraint clearance (min 2.5mm))
+  (condition "A.Type == 'Pad' && B.Type == 'Pad' && A.hasNetclass('MAINS') && B.hasNetclass('MAINS') && A.memberOfFootprint('PS1') && B.memberOfFootprint('PS1')"))
+
+# Trous de fixation du connecteur USB-C J1 (empreinte du fabricant)
+(rule "trous_internes_J1"
+  (constraint hole_clearance (min 0.15mm))
+  (condition "A.memberOfFootprint('J1') && B.memberOfFootprint('J1')"))
+
+# PS1 (IRM-03) broche 5 "NC" : connexion interne non documentee par Mean Well.
+# Garde fonctionnelle de 2,5 mm vis-a-vis de tout autre cuivre : les plans GND s'en ecartent d'eux-memes.
+# A verifier au multimetre sur le module : broche 5 isolee des broches 1, 3, 14 et 16 (OL).
+(rule "ps1_broche5_nc"
+  (constraint clearance (min 2.5mm))
+  (condition "A.NetName == 'unconnected-(PS1-NC-Pad5)' || B.NetName == 'unconnected-(PS1-NC-Pad5)'"))
+
+(rule "usb_c_pas_fin"
+  (constraint clearance (min 0.15mm))
+  (constraint track_width (min 0.15mm))
+  (condition "A.NetName == '/USB_DP_C' || A.NetName == '/USB_DN_C'")
+)
+
+(rule "f2_cms_gap"
+  (constraint clearance (min 2.8mm))
+  (condition "A.Reference == 'F2' && B.Reference == 'F2'")
+)
+
+# J5 (ecran portrait) et H3 (entretoise du meme ecran) : cotes imposees par le module LCD,
+# jamais montes ensemble (ecran en paysage sur J6)
+(rule "lcd_J5_H3"
+  (severity ignore)
+  (constraint courtyard_clearance (min 0mm))
+  (condition "(A.Reference == 'J5' && B.Reference == 'H3') || (A.Reference == 'H3' && B.Reference == 'J5')"))

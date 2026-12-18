@@ -1,0 +1,23 @@
+idf_component_register(
+    SRCS
+        "main.c"
+        "app_state.c"
+        "temp_sensor.c"
+        "heater_ctrl.c"
+        "wifi_mgr.c"
+        "usb_console.c"
+        "web_server.c"
+        "display_ui.c"
+    INCLUDE_DIRS
+        "."
+    REQUIRES
+        driver
+        esp_adc
+        esp_event
+        esp_http_server
+        esp_lcd
+        esp_netif
+        esp_timer
+        esp_wifi
+        nvs_flash
+)

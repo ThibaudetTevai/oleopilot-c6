@@ -1,0 +1,33 @@
+# --- KiCad : réglages locaux, verrous et sauvegardes automatiques ---
+*.kicad_prl
+*.lck
+*.kicad_tmp
+*-backups/
+_autosave-*
+fp-info-cache
+*.bak
+
+# --- Anciennes versions de la carte (archives restées dans OneDrive) ---
+/kicad/V001/
+/kicad/jlcpcb/
+/kicad/production-indice-*/
+/kicad/3d/
+/kicad/radiateur.pretty/
+/kicad/radiateur.kicad_sym
+/kicad/radiateur-acova.kicad_*
+/kicad/fp-lib-table
+/kicad/sym-lib-table
+/kicad/rendu-*.png
+
+# --- Firmware ESP-IDF et ESPHome ---
+build/
+managed_components/
+sdkconfig.old
+# Copie complète de la mémoire flash d'origine : peut contenir des identifiants Wi-Fi
+/firmware/backup/*.bin
+secrets.yaml
+.esphome/
+
+# --- Python ---
+__pycache__/
+*.pyc

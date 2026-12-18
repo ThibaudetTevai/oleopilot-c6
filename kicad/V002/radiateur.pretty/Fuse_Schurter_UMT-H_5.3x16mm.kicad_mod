@@ -1,0 +1,38 @@
+(footprint "Fuse_Schurter_UMT-H_5.3x16mm"
+  (version 20240108)
+  (generator "konnect")
+  (layer "F.Cu")
+  (descr "Fusible CMS Schurter UMT-H 5,3 x 16 mm, T, 250/277 VAC, pastilles 3,75 x 5,6 mm espacees de 10 mm (fiche UMT-H p. 2)")
+  (attr smd)
+  (pad "1" smd roundrect (at -6.875 0) (size 3.75 5.6) (layers "F.Cu" "F.Mask" "F.Paste") (roundrect_rratio 0.07))
+  (pad "2" smd roundrect (at 6.875 0) (size 3.75 5.6) (layers "F.Cu" "F.Mask" "F.Paste") (roundrect_rratio 0.07))
+  (fp_rect (start -9.0000 -3.0500) (end 9.0000 3.0500) (stroke (width 0.05) (type solid)) (fill none) (layer "F.CrtYd"))
+  (fp_line
+    (start -4.7 -2.8)
+    (end 4.7 -2.8)
+    (stroke
+      (width 0.12)
+      (type solid)
+    )
+    (layer "F.SilkS")
+    (uuid "7a16f97b-f879-4b87-afab-e87d64632699")
+  )
+  (fp_line
+    (start -4.7 2.8)
+    (end 4.7 2.8)
+    (stroke
+      (width 0.12)
+      (type solid)
+    )
+    (layer "F.SilkS")
+    (uuid "c40ff7ea-9dc1-4ab9-98cb-e67a9a8c7437")
+  )
+  (fp_poly (pts (xy -7.7000 -1.6750) (xy -6.7000 -2.6750) (xy 7.7000 -2.6750) (xy 7.7000 2.6750) (xy -7.7000 2.6750)) (stroke (width 0.1) (type solid)) (fill none) (layer "F.Fab"))
+  (fp_text reference "REF**" (at 0.0000 -4.0500 0) (layer "F.SilkS") (effects (font (size 1 1) (thickness 0.15))))
+  (fp_text value "Fuse_Schurter_UMT-H_5.3x16mm" (at 0.0000 4.0500 0) (layer "F.Fab") (effects (font (size 1 1) (thickness 0.15))))
+  (model "${KIPRJMOD}/3d/Fuse_SMD_NANO2_462_10x3.wrl"
+    (offset (xyz 0 0 0))
+    (scale (xyz 1.54 1.78 1.78))
+    (rotate (xyz 0 0 0))
+  )
+)

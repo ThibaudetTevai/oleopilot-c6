@@ -1,0 +1,181 @@
+[0;32mRunning: kibot --skip-pre set_text_variables,draw_fancy_stackup,erc,drc -c 'kibot_yaml/kibot_main.yaml' -d '.' -g variant=CHECKED -E REVISION='V002' notes[0m
+CI/CD environment detected
+Using SCH file: radiateur-acova.kicad_sch
+WARNING:(W178) `update_xml` preflight redefined. Want to use `merge_pre`? (kibot.pre_base - pre_base.py:97)
+Using command line value `CHECKED` for global option `variant`
+WARNING:(W182) No instance for `/00000000-0000-0000-0000-000000000000` using the first (kibot - v6_sch.py:1458)
+- Updating BoM in XML format
+- 'Fabrication notes in TXT format' (txt_fabrication_notes) [report]
+WARNING:(W013) `H2` component in board, but not in schematic (kibot - kiplot.py:499)
+WARNING:(W013) `H1` component in board, but not in schematic (kibot - kiplot.py:499)
+- 'Assembly notes in TXT format' (txt_assembly_notes) [report]
+Found 4 unique warning/s (148 total, 2 filtered)
+[0;32mRunning: kibot -c 'kibot_yaml/kibot_main.yaml' -d '.' -g variant=CHECKED -E REVISION='V002' all_group_k9[0m
+CI/CD environment detected
+Using SCH file: radiateur-acova.kicad_sch
+WARNING:(W178) `update_xml` preflight redefined. Want to use `merge_pre`? (kibot.pre_base - pre_base.py:97)
+Using command line value `CHECKED` for global option `variant`
+WARNING:(W182) No instance for `/00000000-0000-0000-0000-000000000000` using the first (kibot - v6_sch.py:1458)
+- Updating BoM in XML format
+- Running the ERC
+- Running the DRC
+WARNING:(W145) 33 DRC warnings detected (kibot.pre_drc - pre_drc.py:152)
+WARNING:(W145) (lib_footprint_mismatch) Footprint 'USB_C_Receptacle_HRO_TYPE-C-31-M-12' does not match copy in library 'Connector_USB'
+    @(103.0 mm, 76.0 mm): Footprint J1
+    Check: Violations (kibot.pre_drc - pre_drc.py:152)
+WARNING:(W145) (lib_footprint_mismatch) Footprint 'SOT-223-3_TabPin2' does not match copy in library 'Package_TO_SOT_SMD'
+    @(142.5 mm, 96.5 mm): Footprint U2
+    Check: Violations (kibot.pre_drc - pre_drc.py:152)
+WARNING:(W145) (lib_footprint_mismatch) Footprint 'PinSocket_1x08_P2.54mm_Vertical' does not match copy in library 'Connector_PinSocket_2.54mm'
+    @(121.11 mm, 86.5 mm): Footprint J6
+    Check: Violations (kibot.pre_drc - pre_drc.py:152)
+WARNING:(W145) (silk_edge_clearance) Silkscreen clipped by board edge
+    @(103.0001 mm, 176.9999 mm): Arc on Edge.Cuts
+    @(101.2 mm, 165.4 mm): Segment on F.Silkscreen
+    Check: Violations (kibot.pre_drc - pre_drc.py:152)
+WARNING:(W145) (silk_edge_clearance) Silkscreen clipped by board edge
+    @(103.0001 mm, 176.9999 mm): Arc on Edge.Cuts
+    @(101.2 mm, 179.4 mm): Segment on F.Silkscreen
+    Check: Violations (kibot.pre_drc - pre_drc.py:152)
+WARNING:(W145) (silk_edge_clearance) Silkscreen clipped by board edge
+    @(120.5 mm, 117.0 mm): Segment on Edge.Cuts
+    @(145.67 mm, 110.35 mm): Segment of RL1 on F.Silkscreen
+    Check: Violations (kibot.pre_drc - pre_drc.py:152)
+WARNING:(W145) (silk_edge_clearance) Silkscreen clipped by board edge
+    @(103.0001 mm, 53.0001 mm): Arc on Edge.Cuts
+    @(99.14 mm, 49.99 mm): Segment of PT1 on F.Silkscreen
+    Check: Violations (kibot.pre_drc - pre_drc.py:152)
+WARNING:(W145) (silk_edge_clearance) Silkscreen clipped by board edge
+    @(100.0 mm, 177.0 mm): Segment on Edge.Cuts
+    @(100.504 mm, 55.01 mm): Segment of PT1 on F.Silkscreen
+    Check: Violations (kibot.pre_drc - pre_drc.py:152)
+WARNING:(W145) (silk_edge_clearance) Silkscreen clipped by board edge
+    @(103.0001 mm, 53.0001 mm): Arc on Edge.Cuts
+    @(102.54 mm, 49.99 mm): Segment of PT1 on F.Silkscreen
+    Check: Violations (kibot.pre_drc - pre_drc.py:152)
+WARNING:(W145) (silk_edge_clearance) Silkscreen clipped by board edge
+    @(103.0001 mm, 53.0001 mm): Arc on Edge.Cuts
+    @(102.54 mm, 53.655 mm): Segment of PT1 on F.Silkscreen
+    Check: Violations (kibot.pre_drc - pre_drc.py:152)
+WARNING:(W145) (silk_edge_clearance) Silkscreen clipped by board edge
+    @(103.0 mm, 50.0 mm): Segment on Edge.Cuts
+    @(106.26 mm, 49.99 mm): Segment of PT1 on F.Silkscreen
+    Check: Violations (kibot.pre_drc - pre_drc.py:152)
+WARNING:(W145) (silk_edge_clearance) Silkscreen clipped by board edge
+    @(103.0 mm, 50.0 mm): Segment on Edge.Cuts
+    @(109.66 mm, 49.99 mm): Segment of PT1 on F.Silkscreen
+    Check: Violations (kibot.pre_drc - pre_drc.py:152)
+WARNING:(W145) (silk_edge_clearance) Silkscreen clipped by board edge
+    @(100.0 mm, 177.0 mm): Segment on Edge.Cuts
+    @(101.0 mm, 71.3 mm): Segment of J1 on F.Silkscreen
+    Check: Violations (kibot.pre_drc - pre_drc.py:152)
+WARNING:(W145) (silk_edge_clearance) Silkscreen clipped by board edge
+    @(100.0 mm, 177.0 mm): Segment on Edge.Cuts
+    @(101.0 mm, 80.7 mm): Segment of J1 on F.Silkscreen
+    Check: Violations (kibot.pre_drc - pre_drc.py:152)
+WARNING:(W145) (silk_edge_clearance) Silkscreen clipped by board edge
+    @(120.5 mm, 117.0 mm): Segment on Edge.Cuts
+    @(126.5 mm, 114.765 mm): Segment of U5 on F.Silkscreen
+    Check: Violations (kibot.pre_drc - pre_drc.py:152)
+WARNING:(W145) (silk_edge_clearance) Silkscreen clipped by board edge
+    @(149.5 mm, 119.0 mm): Segment on Edge.Cuts
+    @(126.5 mm, 119.0 mm): Segment of U5 on F.Silkscreen
+    Check: Violations (kibot.pre_drc - pre_drc.py:152)
+WARNING:(W145) (silk_edge_clearance) Silkscreen clipped by board edge
+    @(120.5 mm, 117.0 mm): Segment on Edge.Cuts
+    @(131.7 mm, 121.235 mm): Segment of U5 on F.Silkscreen
+    Check: Violations (kibot.pre_drc - pre_drc.py:152)
+WARNING:(W145) (silk_edge_clearance) Silkscreen clipped by board edge
+    @(120.5 mm, 117.0 mm): Segment on Edge.Cuts
+    @(126.5 mm, 118.0 mm): Arc of U5 on F.Silkscreen
+    Check: Violations (kibot.pre_drc - pre_drc.py:152)
+WARNING:(W145) (silk_edge_clearance) Silkscreen clipped by board edge
+    @(120.5 mm, 117.0 mm): Segment on Edge.Cuts
+    @(124.4775 mm, 137.62 mm): Segment of PS1 on F.Silkscreen
+    Check: Violations (kibot.pre_drc - pre_drc.py:152)
+WARNING:(W145) (silk_edge_clearance) Silkscreen clipped by board edge
+    @(156.9999 mm, 53.0001 mm): Arc on Edge.Cuts
+    @(150.24 mm, 50.09 mm): Segment of PT2 on F.Silkscreen
+    Check: Violations (kibot.pre_drc - pre_drc.py:152)
+WARNING:(W145) (silk_edge_clearance) Silkscreen clipped by board edge
+    @(160.0 mm, 53.0 mm): Segment on Edge.Cuts
+    @(160.76 mm, 55.11 mm): Segment of PT2 on F.Silkscreen
+    Check: Violations (kibot.pre_drc - pre_drc.py:152)
+WARNING:(W145) (silk_edge_clearance) Silkscreen clipped by board edge
+    @(120.5 mm, 117.0 mm): Segment on Edge.Cuts
+    @(132.4 mm, 114.765 mm): Segment of U4 on F.Silkscreen
+    Check: Violations (kibot.pre_drc - pre_drc.py:152)
+WARNING:(W145) (silk_edge_clearance) Silkscreen clipped by board edge
+    @(149.5 mm, 119.0 mm): Segment on Edge.Cuts
+    @(132.4 mm, 119.0 mm): Segment of U4 on F.Silkscreen
+    Check: Violations (kibot.pre_drc - pre_drc.py:152)
+WARNING:(W145) (silk_edge_clearance) Silkscreen clipped by board edge
+    @(120.5 mm, 117.0 mm): Segment on Edge.Cuts
+    @(137.6 mm, 121.235 mm): Segment of U4 on F.Silkscreen
+    Check: Violations (kibot.pre_drc - pre_drc.py:152)
+WARNING:(W145) (silk_edge_clearance) Silkscreen clipped by board edge
+    @(120.5 mm, 117.0 mm): Segment on Edge.Cuts
+    @(132.4 mm, 118.0 mm): Arc of U4 on F.Silkscreen
+    Check: Violations (kibot.pre_drc - pre_drc.py:152)
+WARNING:(W145) (footprint_symbol_field_mismatch) Missing symbol field 'LCSC' in footprint
+    @(111.9 mm, 76.2 mm): Footprint D5
+    Check: Schematic parity (kibot.pre_drc - pre_drc.py:152)
+WARNING:(W145) (footprint_symbol_field_mismatch) Missing symbol field 'LCSC' in footprint
+    @(148.75 mm, 71.6 mm): Footprint D6
+    Check: Schematic parity (kibot.pre_drc - pre_drc.py:152)
+WARNING:(W145) (footprint_symbol_field_mismatch) Missing symbol field 'LCSC' in footprint
+    @(134.5 mm, 147.25 mm): Footprint F1
+    Check: Schematic parity (kibot.pre_drc - pre_drc.py:152)
+WARNING:(W145) (footprint_symbol_field_mismatch) Field 'Datasheet' differs (PCB: '', Schematic: 'https://www.usb.org/sites/default/files/documents/usb_type-c.zip')
+    @(103.0 mm, 76.0 mm): Footprint J1
+    Check: Schematic parity (kibot.pre_drc - pre_drc.py:152)
+WARNING:(W145) (footprint_symbol_field_mismatch) Field 'Datasheet' differs (PCB: '', Schematic: 'https://www.espressif.com/sites/default/files/documentation/esp32-c6-wroom-1_wroom-1u_datasheet_en.pdf')
+    @(130.0 mm, 62.75 mm): Footprint U1
+    Check: Schematic parity (kibot.pre_drc - pre_drc.py:152)
+WARNING:(W145) (footprint_symbol_field_mismatch) Field 'Datasheet' differs (PCB: '', Schematic: 'http://www.advanced-monolithic.com/pdf/ds1117.pdf')
+    @(142.5 mm, 96.5 mm): Footprint U2
+    Check: Schematic parity (kibot.pre_drc - pre_drc.py:152)
+WARNING:(W145) (extra_footprint) Extra footprint
+    @(155.5 mm, 176.5 mm): Footprint H2
+    Check: Schematic parity (kibot.pre_drc - pre_drc.py:152)
+WARNING:(W145) (extra_footprint) Extra footprint
+    @(104.5 mm, 92.0 mm): Footprint H1
+    Check: Schematic parity (kibot.pre_drc - pre_drc.py:152)
+- 'Schematic netlist in KiCad format' (netlist) [netlist]
+WARNING:(W013) `H2` component in board, but not in schematic (kibot - kiplot.py:499)
+WARNING:(W013) `H1` component in board, but not in schematic (kibot - kiplot.py:499)
+- 'Gerbers in GBR format' (gbr_gerbers) [gerber]
+- 'ODB++ in ZIP format' (zip_odb) [odb]
+- 'Drill in Excellon format' (drl_excellon) [excellon]
+- 'Drill Map in PDF format' (pdf_drill_map) [excellon]
+- 'Drill Table in CSV format' (csv_drill_table) [excellon]
+- 'Position file in CSV format' (csv_position) [position]
+- 'Testpoint report in CSV format' (csv_testpoints) [bom]
+- 'Top testpoint report in CSV format' (csv_testpoints_top) [bom]
+- 'Bottom testpoint report in CSV format' (csv_testpoints_bottom) [bom]
+- 'Bill of Materials in CSV format' (csv_bom) [bom]
+WARNING:(W127) Malformed value: `4,7k 1%` (discarded: `4` in R8) (kibot - units.py:243)
+WARNING:(W127) Malformed value: `2,2k 1%` (discarded: `2` in R9) (kibot - units.py:243)
+- 'Bill of Materials in HTML format' (html_bom) [bom]
+- 'Interactive BOM in HTML format' (html_bom_interactive) [ibom]
+- 'Component report (count) in CSV format' (csv_comp_count) [report]
+- 'Fabrication notes in TXT format' (txt_fabrication_notes) [report]
+- 'Assembly notes in TXT format' (txt_assembly_notes) [report]
+- 'Top 3D viewer PCB render in PNG format' (png_3d_viewer_top) [render_3d]
+- 'Bottom 3D viewer PCB render in PNG format' (png_3d_viewer_bottom) [render_3d]
+- 'Top (angled) 3D viewer PCB render in PNG format' (png_3d_viewer_angled_top) [render_3d]
+- 'Bottom (angled) 3D viewer PCB render in PNG format' (png_3d_viewer_angled_bottom) [render_3d]
+- 'Photo 3D dessus avec ecran' (png_3d_photo_dessus_ecran) [render_3d]
+- 'Photo 3D dessus sans ecran' (png_3d_photo_dessus_sans_ecran) [render_3d]
+- 'Photo 3D 3/4 avec ecran' (png_3d_photo_34_ecran) [render_3d]
+- 'Photo 3D 3/4 sans ecran' (png_3d_photo_34_sans_ecran) [render_3d]
+- 'PCB 3D model in STEP format' (step) [step]
+- 'Schematic in PDF format' (pdf_schematic) [pdf_sch_print]
+- 'Fabrication document in PDF format' (pdf_fabrication) [pcb_print]
+  - 'Impedance table in CSV format' (csv_impedance_table) [report]
+- 'Assembly document in PDF format' (pdf_assembly) [pcb_print]
+- 'KiRI webpage' (html_kiri) [kiri]
+- 'README file in Markdown format' (md_readme) [report]
+- 'Generates a ZIP file with gerbers, drill and fabrication document' (zip_compress_fab) [compress]
+- 'Results webpage in HTML format' (html_navigate_results) [navigate_results_rb]
+Found 40 unique warning/s (554 total, 34 filtered)

@@ -1,0 +1,131 @@
+** Drc report for radiateur-acova.kicad_pcb **
+** Created on 2026-12-18T16:02:50 **
+
+** Found 25 DRC violations **
+[lib_footprint_mismatch]: Footprint 'USB_C_Receptacle_HRO_TYPE-C-31-M-12' does not match copy in library 'Connector_USB'
+    ; warning
+    @(103.0 mm, 76.0 mm): Footprint J1
+[lib_footprint_mismatch]: Footprint 'SOT-223-3_TabPin2' does not match copy in library 'Package_TO_SOT_SMD'
+    ; warning
+    @(142.5 mm, 96.5 mm): Footprint U2
+[lib_footprint_mismatch]: Footprint 'PinSocket_1x08_P2.54mm_Vertical' does not match copy in library 'Connector_PinSocket_2.54mm'
+    ; warning
+    @(121.11 mm, 86.5 mm): Footprint J6
+[silk_edge_clearance]: Silkscreen clipped by board edge
+    ; warning
+    @(103.0001 mm, 176.9999 mm): Arc on Edge.Cuts
+    @(101.2 mm, 165.4 mm): Segment on F.Silkscreen
+[silk_edge_clearance]: Silkscreen clipped by board edge
+    ; warning
+    @(103.0001 mm, 176.9999 mm): Arc on Edge.Cuts
+    @(101.2 mm, 179.4 mm): Segment on F.Silkscreen
+[silk_edge_clearance]: Silkscreen clipped by board edge
+    ; warning
+    @(120.5 mm, 117.0 mm): Segment on Edge.Cuts
+    @(145.67 mm, 110.35 mm): Segment of RL1 on F.Silkscreen
+[silk_edge_clearance]: Silkscreen clipped by board edge
+    ; warning
+    @(103.0001 mm, 53.0001 mm): Arc on Edge.Cuts
+    @(99.14 mm, 49.99 mm): Segment of PT1 on F.Silkscreen
+[silk_edge_clearance]: Silkscreen clipped by board edge
+    ; warning
+    @(100.0 mm, 177.0 mm): Segment on Edge.Cuts
+    @(100.504 mm, 55.01 mm): Segment of PT1 on F.Silkscreen
+[silk_edge_clearance]: Silkscreen clipped by board edge
+    ; warning
+    @(103.0001 mm, 53.0001 mm): Arc on Edge.Cuts
+    @(102.54 mm, 49.99 mm): Segment of PT1 on F.Silkscreen
+[silk_edge_clearance]: Silkscreen clipped by board edge
+    ; warning
+    @(103.0001 mm, 53.0001 mm): Arc on Edge.Cuts
+    @(102.54 mm, 53.655 mm): Segment of PT1 on F.Silkscreen
+[silk_edge_clearance]: Silkscreen clipped by board edge
+    ; warning
+    @(103.0 mm, 50.0 mm): Segment on Edge.Cuts
+    @(106.26 mm, 49.99 mm): Segment of PT1 on F.Silkscreen
+[silk_edge_clearance]: Silkscreen clipped by board edge
+    ; warning
+    @(103.0 mm, 50.0 mm): Segment on Edge.Cuts
+    @(109.66 mm, 49.99 mm): Segment of PT1 on F.Silkscreen
+[silk_edge_clearance]: Silkscreen clipped by board edge
+    ; warning
+    @(100.0 mm, 177.0 mm): Segment on Edge.Cuts
+    @(101.0 mm, 71.3 mm): Segment of J1 on F.Silkscreen
+[silk_edge_clearance]: Silkscreen clipped by board edge
+    ; warning
+    @(100.0 mm, 177.0 mm): Segment on Edge.Cuts
+    @(101.0 mm, 80.7 mm): Segment of J1 on F.Silkscreen
+[silk_edge_clearance]: Silkscreen clipped by board edge
+    ; warning
+    @(120.5 mm, 117.0 mm): Segment on Edge.Cuts
+    @(126.5 mm, 114.765 mm): Segment of U5 on F.Silkscreen
+[silk_edge_clearance]: Silkscreen clipped by board edge
+    ; warning
+    @(149.5 mm, 119.0 mm): Segment on Edge.Cuts
+    @(126.5 mm, 119.0 mm): Segment of U5 on F.Silkscreen
+[silk_edge_clearance]: Silkscreen clipped by board edge
+    ; warning
+    @(120.5 mm, 117.0 mm): Segment on Edge.Cuts
+    @(131.7 mm, 121.235 mm): Segment of U5 on F.Silkscreen
+[silk_edge_clearance]: Silkscreen clipped by board edge
+    ; warning
+    @(120.5 mm, 117.0 mm): Segment on Edge.Cuts
+    @(126.5 mm, 118.0 mm): Arc of U5 on F.Silkscreen
+[silk_edge_clearance]: Silkscreen clipped by board edge
+    ; warning
+    @(120.5 mm, 117.0 mm): Segment on Edge.Cuts
+    @(124.4775 mm, 137.62 mm): Segment of PS1 on F.Silkscreen
+[silk_edge_clearance]: Silkscreen clipped by board edge
+    ; warning
+    @(156.9999 mm, 53.0001 mm): Arc on Edge.Cuts
+    @(150.24 mm, 50.09 mm): Segment of PT2 on F.Silkscreen
+[silk_edge_clearance]: Silkscreen clipped by board edge
+    ; warning
+    @(160.0 mm, 53.0 mm): Segment on Edge.Cuts
+    @(160.76 mm, 55.11 mm): Segment of PT2 on F.Silkscreen
+[silk_edge_clearance]: Silkscreen clipped by board edge
+    ; warning
+    @(120.5 mm, 117.0 mm): Segment on Edge.Cuts
+    @(132.4 mm, 114.765 mm): Segment of U4 on F.Silkscreen
+[silk_edge_clearance]: Silkscreen clipped by board edge
+    ; warning
+    @(149.5 mm, 119.0 mm): Segment on Edge.Cuts
+    @(132.4 mm, 119.0 mm): Segment of U4 on F.Silkscreen
+[silk_edge_clearance]: Silkscreen clipped by board edge
+    ; warning
+    @(120.5 mm, 117.0 mm): Segment on Edge.Cuts
+    @(137.6 mm, 121.235 mm): Segment of U4 on F.Silkscreen
+[silk_edge_clearance]: Silkscreen clipped by board edge
+    ; warning
+    @(120.5 mm, 117.0 mm): Segment on Edge.Cuts
+    @(132.4 mm, 118.0 mm): Arc of U4 on F.Silkscreen
+
+** Found 0 unconnected pads **
+
+** Found 8 Footprint errors **
+[footprint_symbol_field_mismatch]: Missing symbol field 'LCSC' in footprint
+    ; warning
+    @(111.9 mm, 76.2 mm): Footprint D5
+[footprint_symbol_field_mismatch]: Missing symbol field 'LCSC' in footprint
+    ; warning
+    @(148.75 mm, 71.6 mm): Footprint D6
+[footprint_symbol_field_mismatch]: Missing symbol field 'LCSC' in footprint
+    ; warning
+    @(134.5 mm, 147.25 mm): Footprint F1
+[footprint_symbol_field_mismatch]: Field 'Datasheet' differs (PCB: '', Schematic: 'https://www.usb.org/sites/default/files/documents/usb_type-c.zip')
+    ; warning
+    @(103.0 mm, 76.0 mm): Footprint J1
+[footprint_symbol_field_mismatch]: Field 'Datasheet' differs (PCB: '', Schematic: 'https://www.espressif.com/sites/default/files/documentation/esp32-c6-wroom-1_wroom-1u_datasheet_en.pdf')
+    ; warning
+    @(130.0 mm, 62.75 mm): Footprint U1
+[footprint_symbol_field_mismatch]: Field 'Datasheet' differs (PCB: '', Schematic: 'http://www.advanced-monolithic.com/pdf/ds1117.pdf')
+    ; warning
+    @(142.5 mm, 96.5 mm): Footprint U2
+[extra_footprint]: Extra footprint
+    ; warning
+    @(155.5 mm, 176.5 mm): Footprint H2
+[extra_footprint]: Extra footprint
+    ; warning
+    @(104.5 mm, 92.0 mm): Footprint H1
+
+** End of Report **

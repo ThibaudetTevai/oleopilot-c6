@@ -1,0 +1,21 @@
+Designator,Quantite,Valeur,Empreinte,LCSC,MPN
+C1,1,470u,Capacitor_THT:CP_Radial_D8.0mm_P3.50mm,,"470 uF 10 V 105 C faible ESR, D8 P3,5"
+CN1,1,Fil pilote,radiateur:Faston_6.35mm_2Pins_P5.08mm_Vertical,,
+CN2,1,Phase,radiateur:Faston_6.35mm_2Pins_P5.08mm_Vertical,,
+CN3,1,Resist. 1,radiateur:Faston_6.35mm_2Pins_P5.08mm_Vertical,,
+CN4,1,Resist. 2,radiateur:Faston_6.35mm_2Pins_P5.08mm_Vertical,,
+CN5,1,Neutre,radiateur:Faston_6.35mm_2Pins_P5.08mm_Vertical,,
+F1,1,"T12,5A 250V",radiateur:Fuse_Schurter_UMT-H_5.3x16mm,,"Schurter UMT-H 3403.0285.11 (CMS soude, T 12,5 A 250 V, coupure 1000 A)"
+F2,1,T500mA 250V,Fuse:Fuse_Littelfuse-NANO2-451_453,C1972859,"Bourns SF-2410SP050W-2 (T 500 mA 250 V, coupure 100 A)"
+J2,1,PROG UART0,Connector_PinHeader_2.54mm:PinHeader_1x06_P2.54mm_Vertical,,
+J3,1,Sonde ambiance,"TerminalBlock_Phoenix:TerminalBlock_Phoenix_PT-1,5-3-3.5-H_1x03_P3.50mm_Horizontal",,
+J4,1,CTN corps (option),"TerminalBlock_Phoenix:TerminalBlock_Phoenix_PT-1,5-2-3.5-H_1x02_P3.50mm_Horizontal",,
+J6,1,"LCD 1.47"" Paysage",Connector_PinSocket_2.54mm:PinSocket_1x08_P2.54mm_Vertical,,
+LD1,1,Bicolore vert-rouge (origine),LED_THT:LED_D3.0mm-3,,
+PS1,1,IRM-03-5,Converter_ACDC:Converter_ACDC_MeanWell_IRM-03-xx_THT,,
+PT1,1,22k MODE (PT-10 d'origine),Potentiometer_THT:Potentiometer_Piher_PT-10-H01_Horizontal,,
+PT2,1,22k TEMP (PT-10 d'origine),Potentiometer_THT:Potentiometer_Piher_PT-10-H01_Horizontal,,
+RL1,1,G2RL-1A-E 5VDC,Relay_THT:Relay_SPST_Omron_G2RL-1A-E,,
+RV1,1,S07K275,Varistor:RV_Disc_D7mm_W4.5mm_P5mm,,
+"TP1,TP2,TP3",3,GND_TP,radiateur:TestPoint_Turret_Keystone_1502-2,,
+U1,1,ESP32-C6-WROOM-1U-N8,radiateur:ESP32-C6-WROOM-1,C18212191,ESP32-C6-WROOM-1U-N8

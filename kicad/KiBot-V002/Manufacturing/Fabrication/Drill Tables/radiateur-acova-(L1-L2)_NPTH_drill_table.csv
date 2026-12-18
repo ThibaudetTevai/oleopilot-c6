@@ -1,0 +1,6 @@
+Count,Hole Size,Plated,Hole Shape,Drill Layer Pair,Hole Type
+2,0.65mm (25.59mils),NPTH,Round,F.Cu - B.Cu,Mechanical
+1,2.00mm (78.74mils),NPTH,Round,F.Cu - B.Cu,Mechanical
+4,2.20mm (86.61mils),NPTH,Round,F.Cu - B.Cu,Mechanical
+1,6.00mm (236.22mils),NPTH,Round,F.Cu - B.Cu,Mechanical
+Total 8,,,,,

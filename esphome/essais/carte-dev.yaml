@@ -1,0 +1,106 @@
+# =====================================================================================
+# ESSAI SUR TABLE UNIQUEMENT : carte de développement ESP32-C6 avec écran 1,47" (Waveshare
+# ESP32-C6-LCD-1.47), sans 230 V ni carte du radiateur.
+# NE JAMAIS flasher ce fichier sur la carte du radiateur : les températures y sont SIMULÉES.
+#
+# Reprend ../radiateur-acova.yaml et ne change que :
+#   - les broches de l'écran et du voyant vert (la puce de cette carte n'a ni GPIO10 ni GPIO11) ;
+#   - la sonde d'ambiance et la CTN du corps, remplacées par des curseurs « Simulation » ;
+#   - les potentiomètres (entrées en l'air), verrouillés ; le fil pilote, avec rappels internes ;
+#   - les durées, raccourcies : relais 1 min au lieu de 5, relais collé 2 min au lieu de 15.
+# Le relais reste sur GPIO23 : 3,3 V = chauffe, 0 V = arrêt (multimètre, ou LED + 1 kΩ vers GND).
+# =====================================================================================
+
+substitutions:
+  nom: radiateur-essai
+  nom_affiche: Radiateur ESSAI
+  duree_mini_relais_min: "1"
+  delai_relais_colle_min: "2"
+
+packages:
+  radiateur: !include ../radiateur-acova.yaml
+
+# --- broches de la carte de développement
+spi:
+  clk_pin: GPIO7
+  mosi_pin: GPIO6
+
+display:
+  - id: !extend ecran
+    cs_pin: GPIO14
+
+output:
+  - id: !extend sortie_led_wifi
+    pin: GPIO16
+
+# --- mesures simulées
+one_wire: !remove
+
+number:
+  - platform: template
+    id: simu_ambiance
+    name: "Simulation : pièce"
+    unit_of_measurement: "°C"
+    min_value: -20
+    max_value: 70
+    step: 0.1
+    mode: box
+    optimistic: true
+    initial_value: 18
+  - platform: template
+    id: simu_corps
+    name: "Simulation : corps"
+    unit_of_measurement: "°C"
+    min_value: 0
+    max_value: 120
+    step: 0.5
+    mode: box
+    optimistic: true
+    initial_value: 20
+
+switch:
+  - platform: template
+    id: simu_sonde_absente
+    name: "Simulation : sonde débranchée"
+    optimistic: true
+    restore_mode: ALWAYS_OFF
+  - id: !extend verrouillage
+    restore_mode: ALWAYS_ON
+
+sensor:
+  - id: !remove temp_sonde
+  - id: !remove v_ctn_corps
+  - id: !remove r_ctn_corps
+  - id: !remove temp_corps
+  - platform: template
+    id: temp_sonde
+    internal: true
+    update_interval: 2s
+    lambda: 'return id(simu_sonde_absente).state ? NAN : id(simu_ambiance).state;'
+    on_raw_value:
+      - lambda: 'id(derniere_sonde) = millis();'
+  - platform: template
+    id: v_ctn_corps                # tension d'une CTN présente et en bon état
+    internal: true
+    update_interval: 2s
+    lambda: 'return 1.5f;'
+  - platform: template
+    id: temp_corps
+    name: "Température du corps"
+    unit_of_measurement: "°C"
+    device_class: temperature
+    accuracy_decimals: 1
+    update_interval: 2s
+    lambda: 'return id(simu_corps).state;'
+  - id: !extend fp_pos
+    pin:
+      number: GPIO18
+      mode:
+        input: true
+        pullup: true
+  - id: !extend fp_neg
+    pin:
+      number: GPIO19
+      mode:
+        input: true
+        pullup: true

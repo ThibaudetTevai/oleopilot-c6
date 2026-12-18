@@ -1,0 +1,4 @@
+(sym_lib_table
+	(version 7)
+	(lib (name "radiateur") (type "KiCad") (uri "${KIPRJMOD}/radiateur.kicad_sym") (options "") (descr ""))
+)

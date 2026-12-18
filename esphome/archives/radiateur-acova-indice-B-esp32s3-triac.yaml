@@ -1,0 +1,768 @@
+# =====================================================================================
+# Radiateur Acova TAÏGA (TAQ-100-078-1, 1000 W, bain d'huile) — carte ESP32-S3, indice B
+# Configuration ESPHome → Home Assistant (et Alexa via Home Assistant).
+# Câblage : voir ../schema-carte-ESP32-S3.pdf (indice B)
+#   IO1 sonde d'ambiance filaire (J3)   IO2 sonde du corps (option)   IO4 / IO5 potentiomètres MODE / TEMP
+#   IO6 / IO7 fil pilote   IO10 / IO11 boutons SW1 / SW2   IO15 opto-triac   IO16 relais
+#   IO17 voyant vert (connexion)   IO18 voyant rouge (chauffe)
+#
+# Sonde d'ambiance : DS18B20 étanche par défaut (ex. DFRobot DFR0198). Pour une CTN 10 kΩ B 3435
+# (ex. CAREL NTC15HP), voir les blocs « SONDE DS18B20 » et « SONDE CTN » plus bas.
+#
+# Boutons
+#   SW1, appui court : Boost (consigne confort + 2 °C pendant 1 h) ; nouvel appui : arrêt du Boost.
+#   SW2, appui court : dérogation Confort ↔ Éco jusqu'au prochain ordre du fil pilote (mode Auto) ;
+#        appui long (5 s) : verrouillage ou déverrouillage des boutons et des potentiomètres.
+# Voyant vert : fixe = Home Assistant connecté ; lent = Wi-Fi sans Home Assistant ;
+#   rapide = point d'accès de secours ; éteint = pas de Wi-Fi.
+#   Éclats : 1 = Boost ou dérogation activés ; 2 = arrêtés ; 3 = verrouillage changé ;
+#   5 rapides = appui sans effet (verrouillé, délestage, ou dérogation hors mode Auto).
+# Voyant rouge : allumé = résistance alimentée ; clignote vite = défaut (chauffe coupée).
+#
+# Priorités : défaut > Arrêt du fil pilote (délestage) > Boost > mode choisi > dérogation > fil pilote.
+# Une consigne envoyée par Home Assistant en Confort change la consigne confort ; en Éco ou
+# Hors-gel, c'est une dérogation jusqu'au prochain ordre ou changement de mode.
+# Sans Wi-Fi, la carte régule seule (potentiomètres, boutons, fil pilote).
+# Les réglages propres au radiateur sont dans « substitutions » (à ajuster après essais).
+# =====================================================================================
+
+substitutions:
+  nom: radiateur-acova
+  nom_affiche: Radiateur Acova
+  # potentiomètre TEMP : consigne en butée gauche et en butée droite (°C) ; sens des potentiomètres
+  temp_bouton_min: "10.0"
+  temp_bouton_max: "28.0"
+  inverser_temp: "false"
+  inverser_mode: "false"
+  # Boost (bouton SW1 ou Home Assistant)
+  ecart_boost: "2.0"
+  duree_boost: 60min
+  # coupure si le corps du radiateur dépasse cette température (sonde NTC2 en option)
+  limite_corps: "85.0"
+
+esphome:
+  name: ${nom}
+  friendly_name: ${nom_affiche}
+  on_boot:
+    priority: -100
+    then:
+      - lambda: |-
+          static const char *const NOMS[] = {"Confort", "Confort -1 °C", "Confort -2 °C",
+                                             "Éco", "Hors-gel", "Arrêt (délestage)"};
+          id(txt_ordre_fp).publish_state(NOMS[id(ordre_fp)]);
+      - script.execute: appliquer
+
+esp32:
+  board: esp32-s3-devkitc-1
+  flash_size: 8MB
+  framework:
+    type: esp-idf
+
+logger:
+  level: INFO
+
+api:
+  encryption:
+    key: !secret cle_api
+  reboot_timeout: 0s   # le radiateur doit continuer à réguler sans Home Assistant (pas de redémarrage)
+
+ota:
+  - platform: esphome
+    encryption:   # mises à jour chiffrées avec la clé de l'API
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_mdp
+  reboot_timeout: 0s   # ni sans Wi-Fi
+  ap:
+    ssid: "Radiateur-Acova"
+    password: !secret mdp_ap
+
+captive_portal:
+
+# page web locale : réglage sans Home Assistant (http://radiateur-acova.local)
+web_server:
+  port: 80
+  version: 3
+  ota: false          # pas de mise à jour du programme par la page web
+  auth:
+    username: !secret web_identifiant
+    password: !secret web_mdp
+    type: digest
+
+# -------------------------------------------------------------------- mémoire de travail
+globals:
+  # ordre du fil pilote : 0 Confort, 1 Confort -1, 2 Confort -2, 3 Éco, 4 Hors-gel, 5 Arrêt
+  - id: ordre_fp
+    type: int
+    initial_value: "0"
+  - id: duree_sinus          # secondes d'alternance complète ininterrompue
+    type: int
+    initial_value: "0"
+  - id: depuis_salve         # secondes depuis la dernière salve de 3 s ou 7 s
+    type: int
+    initial_value: "100000"
+  - id: candidat             # ordre à demi-alternance ou retour au Confort, en attente de confirmation
+    type: int
+    initial_value: "-1"
+  - id: confirmations
+    type: int
+    initial_value: "0"
+  - id: derogation           # consigne imposée par Home Assistant en Éco / Hors-gel
+    type: bool
+    initial_value: "false"
+  - id: consigne_derog
+    type: float
+    initial_value: "19.0"
+  - id: derog_locale         # bouton SW2 : -1 aucune, 0 Confort, 3 Éco (mode Auto, jusqu'au prochain ordre)
+    type: int
+    initial_value: "-1"
+  - id: decalage             # écart entre consigne confort et consigne effective (Confort -1/-2, Boost)
+    type: float
+    initial_value: "0.0"
+  - id: etat_code            # 0 Confort (-1, -2, Boost), 1 Éco ou Hors-gel, 2 Arrêt
+    type: int
+    initial_value: "0"
+  - id: appel_interne        # vrai pendant les commandes envoyées par ce programme
+    type: bool
+    initial_value: "false"
+  - id: defaut_actif
+    type: bool
+    initial_value: "false"
+  - id: dernier_temp_bouton
+    type: float
+    initial_value: "-100.0"
+  - id: dernier_mode_bouton
+    type: int
+    initial_value: "-1"
+  - id: eclats               # éclats du voyant vert demandés (retour des boutons)
+    type: int
+    initial_value: "0"
+  - id: eclats_rapides
+    type: bool
+    initial_value: "false"
+  - id: eclats_pas
+    type: int
+    initial_value: "0"
+
+# -------------------------------------------------------------------- sorties
+output:
+  - platform: gpio
+    id: sortie_triac           # IO15 → LED du MOC3063 (1 = chauffe, au passage par zéro)
+    pin: GPIO15
+  - platform: gpio
+    id: sortie_relais          # IO16 → Q2 → bobine de RL1 (1 = relais fermé)
+    pin: GPIO16
+  - platform: gpio
+    id: sortie_led_wifi        # IO17 → voyant vert LD1 (connexion)
+    pin: GPIO17
+  - platform: gpio
+    id: sortie_led_chauffe     # IO18 → voyant rouge LD2 (chauffe)
+    pin: GPIO18
+
+switch:
+  # commandé par le thermostat ; bloqué si un défaut est actif
+  - platform: template
+    id: chauffe
+    internal: true
+    optimistic: true
+    restore_mode: ALWAYS_OFF
+    turn_on_action:
+      - lambda: 'if (!id(defaut_actif)) id(sortie_triac).turn_on();'
+    turn_off_action:
+      - output.turn_off: sortie_triac
+
+  - platform: template
+    id: boost
+    name: "Boost"
+    icon: mdi:rocket-launch
+    optimistic: true
+    restore_mode: ALWAYS_OFF
+    on_turn_on:
+      - script.execute: minuterie_boost
+      - script.execute: appliquer
+      - script.execute:
+          id: signaler
+          n: 1
+          rapide: false
+    on_turn_off:
+      - script.stop: minuterie_boost
+      - script.execute: appliquer
+      - script.execute:
+          id: signaler
+          n: 2
+          rapide: false
+
+  - platform: template
+    id: verrouillage
+    name: "Verrouillage des réglages"
+    icon: mdi:lock
+    entity_category: config
+    optimistic: true
+    restore_mode: RESTORE_DEFAULT_OFF
+    on_turn_on:
+      - script.execute:
+          id: signaler
+          n: 3
+          rapide: false
+    on_turn_off:
+      - script.execute:
+          id: signaler
+          n: 3
+          rapide: false
+
+# -------------------------------------------------------------------- réglages
+number:
+  - platform: template
+    id: consigne_confort
+    name: "Consigne confort"
+    icon: mdi:thermometer
+    unit_of_measurement: "°C"
+    min_value: 7
+    max_value: 30
+    step: 0.5
+    mode: box
+    optimistic: true
+    restore_value: true
+    initial_value: 19
+    on_value:
+      - lambda: 'id(derogation) = false;'
+      - script.execute: appliquer
+  - platform: template
+    id: correction_sonde
+    name: "Correction de la sonde"
+    icon: mdi:thermometer-minus
+    entity_category: config
+    unit_of_measurement: "°C"
+    min_value: -5
+    max_value: 5
+    step: 0.1
+    mode: box
+    optimistic: true
+    restore_value: true
+    initial_value: 0
+
+select:
+  - platform: template
+    id: mode_radiateur
+    name: "Mode"
+    icon: mdi:radiator
+    optimistic: true
+    restore_value: true
+    options:
+      - "Auto (fil pilote)"
+      - "Confort"
+      - "Éco"
+      - "Hors-gel"
+      - "Arrêt"
+    initial_option: "Auto (fil pilote)"
+    on_value:
+      - lambda: |-
+          id(derogation) = false;
+          id(derog_locale) = -1;
+          if (x == "Arrêt" && id(boost).state) id(boost).turn_off();
+      - script.execute: appliquer
+
+text_sensor:
+  - platform: template
+    id: txt_ordre_fp
+    name: "Ordre du fil pilote"
+    icon: mdi:sine-wave
+  - platform: template
+    id: txt_etat
+    name: "État"
+    icon: mdi:information-outline
+
+binary_sensor:
+  - platform: template
+    id: defaut
+    name: "Défaut"
+    device_class: problem
+  - platform: status
+    name: "Connecté"
+
+  # SW1 (IO10) : Boost
+  - platform: gpio
+    id: bouton_boost
+    internal: true
+    pin:
+      number: GPIO10
+      inverted: true
+      mode:
+        input: true
+    filters:
+      - delayed_on: 30ms
+      - delayed_off: 30ms
+    on_click:
+      min_length: 50ms
+      max_length: 2s
+      then:
+        - lambda: |-
+            if (id(verrouillage).state) {
+              id(signaler).execute(5, true);
+              return;
+            }
+            id(boost).toggle();
+
+  # SW2 (IO11) : dérogation (appui court) ; verrouillage (appui long de 5 s)
+  - platform: gpio
+    id: bouton_derogation
+    internal: true
+    pin:
+      number: GPIO11
+      inverted: true
+      mode:
+        input: true
+    filters:
+      - delayed_on: 30ms
+      - delayed_off: 30ms
+    on_press:
+      - script.execute: appui_long_sw2
+    on_release:
+      - script.stop: appui_long_sw2
+    on_click:
+      min_length: 50ms
+      max_length: 1s
+      then:
+        - lambda: |-
+            if (id(verrouillage).state) {
+              id(signaler).execute(5, true);
+              return;
+            }
+            auto idx = id(mode_radiateur).active_index();
+            int m = idx.has_value() ? (int) *idx : 0;
+            int o = id(ordre_fp);
+            if (m != 0 || o == 5) {               // hors mode Auto, ou délestage : sans effet
+              id(signaler).execute(5, true);
+              return;
+            }
+            id(derogation) = false;
+            if (id(derog_locale) >= 0) {
+              id(derog_locale) = -1;
+              id(signaler).execute(2, false);
+            } else {
+              id(derog_locale) = (o >= 3) ? 0 : 3;   // Éco ou Hors-gel → Confort ; Confort → Éco
+              id(signaler).execute(1, false);
+            }
+            id(appliquer).execute();
+
+# >>> SONDE DS18B20
+one_wire:
+  - platform: gpio
+    pin: GPIO1
+# <<< SONDE DS18B20
+
+# -------------------------------------------------------------------- mesures
+sensor:
+  # Sonde d'ambiance FILAIRE sur J3 (IO1, rappel R8 4,7 kΩ vers +3V3).
+  # Par défaut : DS18B20 (rouge → 1, jaune → 2, noir → 3).
+  # Pour une CTN 10 kΩ B 3435 (2 fils sur 2 et 3) : mettre en commentaire les DEUX blocs
+  # « SONDE DS18B20 » (celui-ci et « one_wire » plus haut) et enlever « # » au début des lignes du
+  # bloc « SONDE CTN » (dans l'éditeur : sélectionner les lignes puis Ctrl + /).
+  # >>> SONDE DS18B20
+  - platform: dallas_temp
+    id: temp_sonde
+    update_interval: 10s
+    resolution: 12
+    internal: true
+  # <<< SONDE DS18B20
+  # >>> SONDE CTN
+  # - platform: adc
+  #   id: v_sonde
+  #   pin: GPIO1
+  #   attenuation: 12db
+  #   update_interval: 2s
+  #   internal: true
+  #   filters:
+  #     - sliding_window_moving_average:
+  #         window_size: 10
+  #         send_every: 5
+  # - platform: resistance
+  #   id: r_sonde
+  #   sensor: v_sonde
+  #   configuration: DOWNSTREAM
+  #   resistor: 4.7kOhm
+  #   reference_voltage: 3.3V
+  #   internal: true
+  # - platform: ntc
+  #   id: temp_sonde
+  #   sensor: r_sonde
+  #   calibration:
+  #     b_constant: 3435
+  #     reference_temperature: 25°C
+  #     reference_resistance: 10kOhm
+  #   internal: true
+  # <<< SONDE CTN
+
+  # température utilisée par le thermostat (sonde + correction)
+  - platform: copy
+    source_id: temp_sonde
+    id: temp_amb
+    name: "Température ambiante"
+    device_class: temperature
+    state_class: measurement
+    filters:
+      - lambda: return x + id(correction_sonde).state;
+
+  # sonde du corps du radiateur, en option (IO2) : +3V3 — R9 2,2 kΩ — IO2 — CTN 10 kΩ — masse
+  - platform: adc
+    id: v_ctn_corps
+    pin: GPIO2
+    attenuation: 12db
+    update_interval: 2s
+    internal: true
+    filters:
+      - sliding_window_moving_average:
+          window_size: 5
+          send_every: 5
+  - platform: resistance
+    id: r_ctn_corps
+    sensor: v_ctn_corps
+    configuration: DOWNSTREAM
+    resistor: 2.2kOhm
+    reference_voltage: 3.3V
+    internal: true
+  - platform: ntc
+    id: temp_corps
+    name: "Température du corps"
+    sensor: r_ctn_corps
+    calibration:
+      b_constant: 3950
+      reference_temperature: 25°C
+      reference_resistance: 10kOhm
+
+  # potentiomètre TEMP (IO5) : 0 à 3,0 V ; ignoré si les réglages sont verrouillés
+  - platform: adc
+    id: v_bouton_temp
+    pin: GPIO5
+    attenuation: 12db
+    update_interval: 500ms
+    internal: true
+    filters:
+      - sliding_window_moving_average:
+          window_size: 4
+          send_every: 2
+    on_value:
+      then:
+        - lambda: |-
+            float f = std::min(std::max(x / 3.0f, 0.0f), 1.0f);
+            if (${inverser_temp}) f = 1.0f - f;
+            float c = ${temp_bouton_min} + f * (${temp_bouton_max} - ${temp_bouton_min});
+            c = roundf(c * 2.0f) / 2.0f;
+            // première lecture ou verrouillage : on retient la position sans rien changer
+            if (id(dernier_temp_bouton) < -50.0f || id(verrouillage).state) {
+              id(dernier_temp_bouton) = c;
+              return;
+            }
+            if (fabsf(c - id(dernier_temp_bouton)) >= 0.5f) {
+              id(dernier_temp_bouton) = c;
+              auto appel = id(consigne_confort).make_call();
+              appel.set_value(c);
+              appel.perform();
+            }
+
+  # potentiomètre MODE (IO4) : 5 zones = Arrêt, Hors-gel, Éco, Confort, Auto (à caler sur les repères)
+  - platform: adc
+    id: v_bouton_mode
+    pin: GPIO4
+    attenuation: 12db
+    update_interval: 500ms
+    internal: true
+    filters:
+      - sliding_window_moving_average:
+          window_size: 4
+          send_every: 2
+    on_value:
+      then:
+        - lambda: |-
+            float f = std::min(std::max(x / 3.0f, 0.0f), 1.0f);
+            if (${inverser_mode}) f = 1.0f - f;
+            int zone = std::min((int) (f * 5.0f), 4);
+            if (id(dernier_mode_bouton) < 0 || id(verrouillage).state) {
+              id(dernier_mode_bouton) = zone;
+              return;
+            }
+            // hystérésis : le bouton doit être bien entré dans la nouvelle zone
+            float centre = (zone + 0.5f) / 5.0f;
+            if (zone != id(dernier_mode_bouton) && fabsf(f - centre) < 0.07f) {
+              id(dernier_mode_bouton) = zone;
+              static const char *const MODES[] = {"Arrêt", "Hors-gel", "Éco", "Confort", "Auto (fil pilote)"};
+              auto appel = id(mode_radiateur).make_call();
+              appel.set_option(MODES[zone]);
+              appel.perform();
+            }
+
+  # fil pilote : impulsions des optocoupleurs (50 Hz = 3000 impulsions/min)
+  - platform: pulse_counter
+    id: fp_pos
+    pin:
+      number: GPIO6
+      mode:
+        input: true
+    count_mode:
+      rising_edge: DISABLE
+      falling_edge: INCREMENT
+    internal_filter: 13us
+    update_interval: 1s
+    internal: true
+  - platform: pulse_counter
+    id: fp_neg
+    pin:
+      number: GPIO7
+      mode:
+        input: true
+    count_mode:
+      rising_edge: DISABLE
+      falling_edge: INCREMENT
+    internal_filter: 13us
+    update_interval: 1s
+    internal: true
+
+  - platform: internal_temperature
+    name: "Température de la carte"
+    entity_category: diagnostic
+  - platform: wifi_signal
+    name: "Signal Wi-Fi"
+    update_interval: 60s
+    entity_category: diagnostic
+  - platform: uptime
+    name: "Durée de fonctionnement"
+    entity_category: diagnostic
+
+# -------------------------------------------------------------------- thermostat
+climate:
+  - platform: thermostat
+    id: regulation
+    name: None
+    sensor: temp_amb
+    # bain d'huile : forte inertie → cycles longs, petit écart
+    min_heating_off_time: 120s
+    min_heating_run_time: 120s
+    min_idle_time: 30s
+    heat_deadband: 0.3°C
+    heat_overrun: 0.1°C
+    heat_action:
+      - switch.turn_on: chauffe
+    idle_action:
+      - switch.turn_off: chauffe
+    default_preset: Confort
+    preset:
+      - name: Confort
+        default_target_temperature_low: 19 °C
+    visual:
+      min_temperature: 7
+      max_temperature: 30
+      temperature_step: 0.5
+    on_control:
+      - lambda: |-
+          if (id(appel_interne)) return;      // commande envoyée par ce programme
+          // commande venant de Home Assistant, d'Alexa ou de la page web
+          if (x.get_mode().has_value()) {
+            auto m = *x.get_mode();
+            if (m == climate::CLIMATE_MODE_OFF) {
+              if (id(boost).state) id(boost).turn_off();
+              auto appel = id(mode_radiateur).make_call();
+              appel.set_option("Arrêt");
+              appel.perform();
+            } else if (id(etat_code) == 2 && id(ordre_fp) != 5) {   // remise en marche
+              auto appel = id(mode_radiateur).make_call();
+              appel.set_option("Auto (fil pilote)");
+              appel.perform();
+            }
+          }
+          if (x.get_target_temperature().has_value()) {
+            float t = *x.get_target_temperature();
+            if (id(etat_code) == 0) {          // Confort (-1, -2, Boost) : nouvelle consigne confort
+              auto appel = id(consigne_confort).make_call();
+              appel.set_value(std::min(std::max(t + id(decalage), 7.0f), 30.0f));
+              appel.perform();
+            } else if (id(etat_code) == 1) {   // Éco ou Hors-gel : dérogation
+              id(derogation) = true;
+              id(consigne_derog) = t;
+            }
+          }
+          // remet tout en cohérence après la commande (délestage prioritaire, etc.)
+          id(reappliquer).execute();
+
+# -------------------------------------------------------------------- logique
+script:
+  # calcule la consigne effective (mode, fil pilote, Boost, dérogations) et la donne au thermostat
+  - id: appliquer
+    mode: queued
+    then:
+      - lambda: |-
+          float c = id(consigne_confort).state;
+          if (isnan(c)) c = 19.0f;
+          auto idx = id(mode_radiateur).active_index();
+          int m = idx.has_value() ? (int) *idx : 0;   // 0 Auto, 1 Confort, 2 Éco, 3 Hors-gel, 4 Arrêt
+          int o = id(ordre_fp);
+          bool derog_loc = (m == 0 && o != 5 && id(derog_locale) >= 0);
+          int oe = derog_loc ? id(derog_locale) : o;   // ordre effectif en mode Auto
+          bool arret = false;
+          float cible = c;
+          float dec = 0.0f;
+          int code = 0;
+          std::string etat = "Confort";
+          if (o == 5) { arret = true; code = 2; etat = "Arrêt par le fil pilote (délestage)"; }
+          else if (id(boost).state) { dec = -${ecart_boost}; cible = c + ${ecart_boost}; etat = "Boost"; }
+          else if (m == 4) { arret = true; code = 2; etat = "Arrêt"; }
+          else if (m == 3 || (m == 0 && oe == 4)) { cible = 7.0f; code = 1; etat = "Hors-gel"; }
+          else if (m == 2 || (m == 0 && oe == 3)) { cible = c - 3.5f; code = 1; etat = "Éco"; }
+          else if (m == 0 && oe == 1) { dec = 1.0f; cible = c - 1.0f; etat = "Confort -1 °C"; }
+          else if (m == 0 && oe == 2) { dec = 2.0f; cible = c - 2.0f; etat = "Confort -2 °C"; }
+          if (code == 1 && id(derogation)) { cible = id(consigne_derog); etat = "Dérogation (Home Assistant)"; }
+          else if (derog_loc && !id(boost).state) etat = std::string("Dérogation locale : ") + etat;
+          if (id(defaut_actif)) etat = "DÉFAUT : chauffe coupée";
+          id(decalage) = dec;
+          id(etat_code) = code;
+          cible = std::min(std::max(cible, 7.0f), 30.0f);
+          id(appel_interne) = true;
+          auto appel = id(regulation).make_call();
+          appel.set_mode(arret ? climate::CLIMATE_MODE_OFF : climate::CLIMATE_MODE_HEAT);
+          if (!arret) appel.set_target_temperature(cible);
+          appel.perform();
+          id(appel_interne) = false;
+          id(txt_etat).publish_state(etat);
+          if (arret || id(defaut_actif)) id(sortie_relais).turn_off();
+          else id(sortie_relais).turn_on();
+
+  - id: reappliquer
+    mode: restart
+    then:
+      - delay: 200ms
+      - script.execute: appliquer
+
+  - id: minuterie_boost
+    mode: restart
+    then:
+      - delay: ${duree_boost}
+      - switch.turn_off: boost
+
+  - id: appui_long_sw2
+    mode: restart
+    then:
+      - delay: 5s
+      - switch.toggle: verrouillage
+
+  # éclats du voyant vert : n éclats, lents ou rapides
+  - id: signaler
+    mode: restart
+    parameters:
+      n: int
+      rapide: bool
+    then:
+      - lambda: |-
+          if (millis() < 10000) return;          // pas d'éclats pour les états publiés au démarrage
+          id(eclats) = n;
+          id(eclats_rapides) = rapide;
+          id(eclats_pas) = 0;
+
+interval:
+  # décodage du fil pilote (toutes les secondes)
+  # Les deux compteurs et cette boucle ne sont pas synchrones : à chaque changement, une seconde peut
+  # mêler deux états. Hors-gel, Arrêt et le retour au Confort doivent donc être vus 2 s de suite, et une
+  # salve de 3 s ou 7 s ne compte que si l'ordre en cours est Confort, Confort -1 ou Confort -2.
+  - interval: 1s
+    then:
+      - lambda: |-
+          const float SEUIL = 600.0f;           // impulsions/min (50 Hz = 3000)
+          float p = id(fp_pos).state, n = id(fp_neg).state;
+          bool pos = !isnan(p) && p > SEUIL;
+          bool neg = !isnan(n) && n > SEUIL;
+          int ordre = id(ordre_fp);
+          if (pos && neg) {                      // alternance complète
+            id(duree_sinus)++;
+            id(candidat) = -1;
+            id(confirmations) = 0;
+            if (id(duree_sinus) >= 12) ordre = 3;                       // permanente : Éco
+          } else {
+            if (id(duree_sinus) > 0) {           // fin d'une salve
+              int d = id(duree_sinus);
+              bool famille_confort = ordre <= 2;
+              if (famille_confort && d >= 2 && d <= 5) { ordre = 1; id(depuis_salve) = 0; }        // 3 s
+              else if (famille_confort && d >= 6 && d <= 10) { ordre = 2; id(depuis_salve) = 0; }  // 7 s
+              id(duree_sinus) = 0;
+            }
+            if (id(depuis_salve) < 100000) id(depuis_salve)++;
+            int c;
+            if (neg && !pos) c = 4;                                     // Hors-gel
+            else if (pos && !neg) c = 5;                                // Arrêt (délestage)
+            else c = ((ordre == 1 || ordre == 2) && id(depuis_salve) <= 320) ? ordre : 0;   // Confort
+            if (c == ordre) {
+              id(candidat) = -1;
+              id(confirmations) = 0;
+            } else if (c == id(candidat)) {
+              id(confirmations)++;
+              if (id(confirmations) >= 2) {
+                ordre = c;
+                id(candidat) = -1;
+                id(confirmations) = 0;
+              }
+            } else {
+              id(candidat) = c;
+              id(confirmations) = 1;
+            }
+          }
+          if (ordre != id(ordre_fp)) {
+            id(ordre_fp) = ordre;
+            id(derogation) = false;
+            id(derog_locale) = -1;
+            static const char *const NOMS[] = {"Confort", "Confort -1 °C", "Confort -2 °C",
+                                               "Éco", "Hors-gel", "Arrêt (délestage)"};
+            id(txt_ordre_fp).publish_state(NOMS[ordre]);
+            id(appliquer).execute();
+          }
+
+  # sécurités (toutes les secondes)
+  - interval: 1s
+    then:
+      - lambda: |-
+          if (millis() < 20000) return;          // laisse le temps aux sondes de démarrer
+          // contrôle sur la valeur BRUTE de la sonde (sans la correction réglable) : une CTN débranchée
+          // sature l'entrée vers 3,0-3,1 V et se lit entre -10 et -19 °C ; une DS18B20 absente donne NaN
+          float tb = id(temp_sonde).state;
+          float t = id(temp_amb).state;
+          float tc = id(temp_corps).state;
+          bool sonde_ok = !isnan(tb) && tb > -10.0f && tb < 60.0f;
+          bool corps_ok = isnan(tc) || tc < ${limite_corps};       // sonde du corps absente : lue vers 0 °C
+          bool d = !sonde_ok || !corps_ok || isnan(t);
+          if (d != id(defaut_actif)) {
+            id(defaut_actif) = d;
+            id(defaut).publish_state(d);
+            if (d) ESP_LOGW("securite", "Défaut : sonde %.1f °C (brute), corps %.1f °C : chauffe coupée", tb, tc);
+            id(appliquer).execute();
+          }
+          if (id(chauffe).state && !d) id(sortie_triac).turn_on();
+          else id(sortie_triac).turn_off();
+          if (d) id(sortie_relais).turn_off();
+
+  # voyants (toutes les 100 ms)
+  - interval: 100ms
+    then:
+      - lambda: |-
+          static uint32_t n = 0;
+          n++;
+          bool vert;
+          if (id(eclats) > 0) {                  // éclats de retour des boutons : prioritaires
+            int duree = id(eclats_rapides) ? 1 : 3;
+            int k = id(eclats_pas) / duree;
+            vert = (k < 2 * id(eclats)) && (k % 2 == 1);
+            id(eclats_pas) += 1;
+            if (id(eclats_pas) >= 2 * id(eclats) * duree + 6) {
+              id(eclats) = 0;
+              id(eclats_pas) = 0;
+            }
+          } else {
+            bool ap = wifi::global_wifi_component->is_ap_active();
+            bool wifi_ok = wifi::global_wifi_component->is_connected();
+            bool ha_ok = api::global_api_server != nullptr && api::global_api_server->is_connected();
+            if (ap) vert = (n % 2) == 0;                 // rapide : point d'accès de secours
+            else if (wifi_ok && ha_ok) vert = true;      // fixe : Home Assistant connecté
+            else if (wifi_ok) vert = (n % 20) < 10;      // lent : Wi-Fi sans Home Assistant
+            else vert = false;                           // éteint : pas de Wi-Fi
+          }
+          if (vert) id(sortie_led_wifi).turn_on();
+          else id(sortie_led_wifi).turn_off();
+          bool rouge = id(defaut_actif) ? ((n % 2) == 0) : id(chauffe).state;
+          if (rouge) id(sortie_led_chauffe).turn_on();
+          else id(sortie_led_chauffe).turn_off();

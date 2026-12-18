@@ -1,0 +1,8 @@
+# Aucune conversion des fins de ligne : les fichiers KiCad restent identiques octet pour octet
+* -text
+*.pdf binary
+*.png binary
+*.zip binary
+*.xlsx binary
+*.step binary
+*.bin binary

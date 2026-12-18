@@ -1,0 +1,1044 @@
+# =====================================================================================
+# Radiateur Acova TAÏGA (TAQ-100-078-1, 1000 W, bain d'huile) — carte KiCad indices M et N
+# Module ESP32-C6-WROOM-1-N8, relais RL1 seul (sans triac), écran ST7789 172 × 320.
+# Configuration ESPHome → Home Assistant (et Alexa via Home Assistant).
+# Matériel : SPEC-MATERIELLE-ESP32-C6.md (sections 2, 3 et 5) et ../kicad/radiateur-acova.kicad_sch
+#
+# NE PAS flasher cette configuration sur une carte à triac (indices B à K), ni le micrologiciel du
+# dossier ../firmware (indice K) sur l'indice M : il laisserait le relais fermé en permanence.
+# Ancienne version (ESP32-S3, triac) : archives/radiateur-acova-indice-B-esp32s3-triac.yaml
+#
+#   GPIO0  sonde d'ambiance (J3)        GPIO1  CTN du corps, en option (J4)
+#   GPIO2  potentiomètre MODE (PT1)     GPIO3  potentiomètre TEMP (PT2)
+#   GPIO6 / 7 / 10 / 15 / 21 / 22       écran : SCL / SDA / CS / DC / RES / BLK (J5 ou J6)
+#   GPIO11 / GPIO20                     LED bicolore : verte (connexion) / rouge (chauffe)
+#   GPIO18 / GPIO19                     fil pilote : alternance + / alternance − (actifs bas)
+#   GPIO23                              relais RL1 (1 = fermé = la résistance chauffe)
+#   GPIO12 / 13 USB-C, GPIO16 / 17 UART0 (J2), GPIO9 BOOT : réservés, non utilisés ici
+#
+# RELAIS RL1 : seul organe de puissance. Le script « piloter_relais » est le SEUL endroit qui le
+#   ferme. Il est ouvert sans demande de chauffe, en défaut, en mode Arrêt, au démarrage, à l'arrêt
+#   du programme et pendant une mise à jour. Il garde chaque état au moins 5 min ; un défaut, une mise
+#   à jour, un redémarrage, le mode Arrêt et le délestage passent outre et l'ouvrent tout de suite.
+#
+# Voyant vert : fixe = Home Assistant connecté ; lent = Wi-Fi sans Home Assistant ;
+#   rapide = point d'accès de secours ; éteint = pas de Wi-Fi.
+# Voyant rouge : allumé = relais fermé (chauffe) ; clignote vite = défaut ou relais collé.
+#
+# Priorités : défaut > Arrêt du fil pilote (délestage) > Boost > mode choisi > dérogation > fil pilote.
+# Une consigne envoyée par Home Assistant en Confort change la consigne confort ; en Éco ou
+# Hors-gel, c'est une dérogation jusqu'au prochain ordre ou changement de mode.
+# Sans Wi-Fi, la carte régule seule (potentiomètres, sonde, fil pilote).
+# Les réglages propres au radiateur sont dans « substitutions » (à ajuster après essais).
+# =====================================================================================
+
+substitutions:
+  nom: radiateur-acova
+  nom_affiche: Radiateur Acova
+  # potentiomètre TEMP : consigne en butée gauche et en butée droite (°C) ; sens des potentiomètres
+  temp_bouton_min: "10.0"
+  temp_bouton_max: "28.0"
+  inverser_temp: "false"
+  inverser_mode: "false"
+  # Boost (Home Assistant ou page web)
+  ecart_boost: "2.0"
+  duree_boost: 60min
+  # relais : durée minimale en marche et à l'arrêt (minutes)
+  duree_mini_relais_min: "5"
+  # mode Arrêt ou délestage reçu pendant les 5 premières minutes de chauffe :
+  #   true = le relais s'ouvre tout de suite ; false = il finit d'abord ses 5 min
+  arret_immediat: "true"
+  # coupure si le corps du radiateur atteint cette température, réarmement 5 °C plus bas (CTN sur J4)
+  limite_corps: "85.0"
+  rearmement_corps: "80.0"
+  # relais collé (section 5 de la spécification) : surveillance après cette durée relais ouvert, puis
+  # alerte si le corps remonte de hausse_corps (°C) ; sans CTN sur J4, si l'ambiance monte de
+  # hausse_ambiance (°C) en moins d'une heure ET dépasse la consigne d'autant
+  delai_relais_colle_min: "15"
+  hausse_corps: "2.0"
+  hausse_ambiance: "1.5"
+  # écran : 0 ou 180 (portrait, J5) ; rétroéclairage normal
+  rotation_ecran: "0"
+  luminosite_ecran: "60%"
+
+esphome:
+  name: ${nom}
+  friendly_name: ${nom_affiche}
+  on_boot:
+    priority: -100
+    then:
+      - lambda: |-
+          static const char *const NOMS[] = {"Confort", "Confort -1 °C", "Confort -2 °C",
+                                             "Éco", "Hors-gel", "Arrêt (délestage)"};
+          id(txt_ordre_fp).publish_state(NOMS[id(ordre_fp)]);
+          id(chauffe).publish_state(false);
+          id(relais_colle).publish_state(false);
+      - script.execute: appliquer
+  on_shutdown:
+    priority: 1000          # avant tout redémarrage demandé : relais ouvert
+    then:
+      - script.execute: couper_relais
+
+esp32:
+  board: esp32-c6-devkitc-1
+  variant: esp32c6
+  flash_size: 8MB
+  watchdog_timeout: 5s      # programme bloqué : redémarrage, donc relais ouvert
+  framework:
+    type: esp-idf
+
+logger:
+  level: INFO
+  hardware_uart: USB_SERIAL_JTAG   # USB-C ; laisse UART0 (GPIO16 / 17) libre pour J2
+
+api:
+  id: serveur_api
+  encryption:
+    key: !secret cle_api
+  reboot_timeout: 0s        # le radiateur doit continuer à réguler sans Home Assistant (pas de redémarrage)
+  homeassistant_services: true   # pour la notification « relais collé »
+
+ota:
+  - platform: esphome
+    encryption:             # mises à jour chiffrées avec la clé de l'API
+    on_begin:               # la régulation est suspendue pendant l'écriture : relais ouvert
+      - script.execute: couper_relais
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_mdp
+  reboot_timeout: 0s        # ni sans Wi-Fi
+  ap:
+    ssid: "Radiateur-Acova"
+    password: !secret mdp_ap
+
+captive_portal:
+
+# page web locale : réglage sans Home Assistant (http://radiateur-acova.local)
+web_server:
+  port: 80
+  version: 3
+  ota: false                # pas de mise à jour du programme par la page web
+  auth:
+    username: !secret web_identifiant
+    password: !secret web_mdp
+    type: digest
+
+# -------------------------------------------------------------------- mémoire de travail
+globals:
+  # --- relais et sécurités
+  - id: demande_chauffe      # ce que veut le thermostat
+    type: bool
+    initial_value: "false"
+  - id: relais_ferme         # ce qui est réellement commandé sur GPIO23
+    type: bool
+    initial_value: "false"
+  - id: relais_depuis        # millis() du dernier changement ; 0 = démarrage : 5 min d'arrêt au départ
+    type: uint32_t
+    initial_value: "0"
+  - id: defaut_actif
+    type: bool
+    initial_value: "false"
+  - id: cause_defaut         # 0 aucune, 1 sonde d'ambiance, 2 surchauffe du corps, 3 CTN du corps en court-circuit
+    type: int
+    initial_value: "0"
+  - id: surchauffe
+    type: bool
+    initial_value: "false"
+  - id: derniere_sonde       # millis() de la dernière mesure d'ambiance, valide ou non
+    type: uint32_t
+    initial_value: "0"
+  # --- relais collé
+  - id: alerte_colle
+    type: bool
+    initial_value: "false"
+  - id: colle_vu_corps       # vrai : détecté par la CTN du corps ; faux : par l'ambiance seule
+    type: bool
+    initial_value: "false"
+  - id: notif_a_envoyer
+    type: bool
+    initial_value: "false"
+  - id: corps_min            # température du corps la plus basse depuis le début de la surveillance
+    type: float
+    initial_value: "NAN"
+  - id: nb_releves           # relevés d'ambiance (toutes les 5 min) depuis le début de la surveillance
+    type: int
+    initial_value: "0"
+  # --- fil pilote : 0 Confort, 1 Confort -1, 2 Confort -2, 3 Éco, 4 Hors-gel, 5 Arrêt
+  - id: ordre_fp
+    type: int
+    initial_value: "0"
+  - id: duree_sinus          # secondes d'alternance complète ininterrompue
+    type: int
+    initial_value: "0"
+  - id: depuis_salve         # secondes depuis la dernière salve de 3 s ou 7 s
+    type: int
+    initial_value: "100000"
+  - id: candidat             # ordre à demi-alternance ou retour au Confort, en attente de confirmation
+    type: int
+    initial_value: "-1"
+  - id: confirmations
+    type: int
+    initial_value: "0"
+  # --- consignes
+  - id: derogation           # consigne imposée par Home Assistant en Éco / Hors-gel
+    type: bool
+    initial_value: "false"
+  - id: consigne_derog
+    type: float
+    initial_value: "19.0"
+  - id: derog_locale         # interrupteur « Dérogation » : -1 aucune, 0 Confort, 3 Éco (mode Auto)
+    type: int
+    initial_value: "-1"
+  - id: decalage             # écart entre consigne confort et consigne effective (Confort -1/-2, Boost)
+    type: float
+    initial_value: "0.0"
+  - id: etat_code            # 0 Confort (-1, -2, Boost), 1 Éco ou Hors-gel, 2 Arrêt
+    type: int
+    initial_value: "0"
+  - id: etat_court           # texte de l'écran
+    type: std::string
+    initial_value: '"Démarrage"'
+  - id: appel_interne        # vrai pendant les commandes envoyées par ce programme
+    type: bool
+    initial_value: "false"
+  - id: dernier_temp_bouton
+    type: float
+    initial_value: "-100.0"
+  - id: dernier_mode_bouton
+    type: int
+    initial_value: "-1"
+  - id: eclat                # bascule toutes les 500 ms (écran d'alerte)
+    type: bool
+    initial_value: "false"
+
+# -------------------------------------------------------------------- sorties
+output:
+  - platform: gpio
+    id: sortie_relais          # GPIO23 → R13 → Q2 → bobine de RL1 (1 = fermé) ; mis à 0 dès le démarrage
+    pin: GPIO23
+  - platform: gpio
+    id: sortie_led_wifi        # GPIO11 → LD1 verte (connexion)
+    pin: GPIO11
+  - platform: gpio
+    id: sortie_led_chauffe     # GPIO20 → LD1 rouge (chauffe)
+    pin: GPIO20
+  - platform: ledc
+    id: sortie_retroeclairage  # GPIO22 → BLK de l'écran
+    pin: GPIO22
+    frequency: 1000Hz
+
+light:
+  - platform: monochromatic
+    id: retroeclairage
+    name: "Écran"
+    icon: mdi:brightness-6
+    entity_category: config
+    output: sortie_retroeclairage
+    gamma_correct: 1.0
+    default_transition_length: 300ms
+    restore_mode: RESTORE_DEFAULT_ON
+    initial_state:
+      state: true
+      brightness: ${luminosite_ecran}
+
+switch:
+  # remplace le bouton SW1 de l'ancienne carte
+  - platform: template
+    id: boost
+    name: "Boost"
+    icon: mdi:rocket-launch
+    optimistic: true
+    restore_mode: ALWAYS_OFF
+    on_turn_on:
+      - script.execute: minuterie_boost
+      - script.execute: appliquer
+    on_turn_off:
+      - script.stop: minuterie_boost
+      - script.execute: appliquer
+
+  # remplace l'appui court sur SW2 : Confort ↔ Éco jusqu'au prochain ordre du fil pilote.
+  # Sans effet hors mode Auto ou pendant un délestage : l'interrupteur revient alors sur « arrêt ».
+  - platform: template
+    id: derogation_fp
+    name: "Dérogation Confort ou Éco"
+    icon: mdi:swap-horizontal
+    restore_mode: DISABLED
+    lambda: 'return id(derog_locale) >= 0;'
+    turn_on_action:
+      - lambda: |-
+          auto idx = id(mode_radiateur).active_index();
+          int m = idx.has_value() ? (int) *idx : 0;
+          int o = id(ordre_fp);
+          if (m != 0 || o == 5) {
+            ESP_LOGW("derogation", "Sans effet : mode autre qu'Auto, ou délestage en cours");
+            return;
+          }
+          id(derogation) = false;
+          id(derog_locale) = (o >= 3) ? 0 : 3;   // Éco ou Hors-gel → Confort ; Confort → Éco
+          id(appliquer).execute();
+    turn_off_action:
+      - lambda: |-
+          id(derog_locale) = -1;
+          id(appliquer).execute();
+
+  # remplace l'appui long sur SW2
+  - platform: template
+    id: verrouillage
+    name: "Verrouillage des potentiomètres"
+    icon: mdi:lock
+    entity_category: config
+    optimistic: true
+    restore_mode: RESTORE_DEFAULT_OFF
+
+button:
+  - platform: template
+    name: "Acquitter l'alerte relais collé"
+    icon: mdi:alert-remove
+    entity_category: config
+    on_press:
+      - script.execute: acquitter_relais_colle
+
+# -------------------------------------------------------------------- réglages
+number:
+  - platform: template
+    id: consigne_confort
+    name: "Consigne confort"
+    icon: mdi:thermometer
+    unit_of_measurement: "°C"
+    min_value: 7
+    max_value: 30
+    step: 0.5
+    mode: box
+    optimistic: true
+    restore_value: true
+    initial_value: 19
+    on_value:
+      - lambda: 'id(derogation) = false;'
+      - script.execute: appliquer
+  - platform: template
+    id: correction_sonde
+    name: "Correction de la sonde"
+    icon: mdi:thermometer-minus
+    entity_category: config
+    unit_of_measurement: "°C"
+    min_value: -5
+    max_value: 5
+    step: 0.1
+    mode: box
+    optimistic: true
+    restore_value: true
+    initial_value: 0
+
+select:
+  - platform: template
+    id: mode_radiateur
+    name: "Mode"
+    icon: mdi:radiator
+    optimistic: true
+    restore_value: true
+    options:
+      - "Auto (fil pilote)"
+      - "Confort"
+      - "Éco"
+      - "Hors-gel"
+      - "Arrêt"
+    initial_option: "Auto (fil pilote)"
+    on_value:
+      - lambda: |-
+          id(derogation) = false;
+          id(derog_locale) = -1;
+          if (x == "Arrêt" && id(boost).state) id(boost).turn_off();
+      - script.execute: appliquer
+
+text_sensor:
+  - platform: template
+    id: txt_ordre_fp
+    name: "Ordre du fil pilote"
+    icon: mdi:sine-wave
+  - platform: template
+    id: txt_etat
+    name: "État"
+    icon: mdi:information-outline
+
+binary_sensor:
+  - platform: template
+    id: chauffe                # état réel de la commande du relais
+    name: "Chauffe"
+    device_class: heat
+  - platform: template
+    id: defaut
+    name: "Défaut"
+    device_class: problem
+  - platform: template
+    id: relais_colle
+    name: "Relais collé"
+    icon: mdi:electric-switch-closed
+    device_class: problem
+  - platform: status
+    name: "Connecté"
+
+# >>> SONDE DS18B20
+one_wire:
+  - platform: gpio
+    pin: GPIO0
+# <<< SONDE DS18B20
+
+# -------------------------------------------------------------------- mesures
+sensor:
+  # Sonde d'ambiance FILAIRE sur J3 (GPIO0, rappel R8 4,7 kΩ vers +3V3, R20 100 Ω en série).
+  # Par défaut : DS18B20 (rouge → 1, jaune → 2, noir → 3).
+  # Pour une CTN 10 kΩ (2 fils sur 2 et 3) : mettre en commentaire les DEUX blocs « SONDE DS18B20 »
+  # (celui-ci et « one_wire » plus haut) et enlever « # » au début des lignes du bloc « SONDE CTN »
+  # (dans l'éditeur : sélectionner les lignes puis Ctrl + /). b_constant : 3435 ou 3950 selon la CTN.
+  # >>> SONDE DS18B20
+  - platform: dallas_temp
+    id: temp_sonde
+    update_interval: 10s
+    resolution: 12
+    internal: true
+    on_raw_value:
+      - lambda: 'id(derniere_sonde) = millis();'
+  # <<< SONDE DS18B20
+  # >>> SONDE CTN
+  # - platform: adc
+  #   id: v_sonde
+  #   pin: GPIO0
+  #   attenuation: 12db
+  #   update_interval: 2s
+  #   internal: true
+  #   filters:
+  #     - sliding_window_moving_average:
+  #         window_size: 10
+  #         send_every: 5
+  # - platform: resistance
+  #   id: r_sonde
+  #   sensor: v_sonde
+  #   configuration: DOWNSTREAM
+  #   resistor: 4.7kOhm
+  #   reference_voltage: 3.3V
+  #   internal: true
+  # - platform: ntc
+  #   id: temp_sonde
+  #   sensor: r_sonde
+  #   calibration:
+  #     b_constant: 3435
+  #     reference_temperature: 25°C
+  #     reference_resistance: 10kOhm
+  #   internal: true
+  #   on_raw_value:
+  #     - lambda: 'id(derniere_sonde) = millis();'
+  # <<< SONDE CTN
+
+  # température utilisée par le thermostat (sonde + correction)
+  - platform: copy
+    source_id: temp_sonde
+    id: temp_amb
+    name: "Température ambiante"
+    device_class: temperature
+    state_class: measurement
+    filters:
+      - lambda: return x + id(correction_sonde).state;
+
+  # CTN du corps du radiateur, en option (J4) : +3V3 — R9 2,2 kΩ — GPIO1 — CTN 10 kΩ — masse
+  - platform: adc
+    id: v_ctn_corps
+    pin: GPIO1
+    attenuation: 12db
+    update_interval: 2s
+    internal: true
+    filters:
+      - sliding_window_moving_average:
+          window_size: 5
+          send_every: 5
+  - platform: resistance
+    id: r_ctn_corps
+    sensor: v_ctn_corps
+    configuration: DOWNSTREAM
+    resistor: 2.2kOhm
+    reference_voltage: 3.3V
+    internal: true
+  - platform: ntc
+    id: temp_corps
+    name: "Température du corps"
+    sensor: r_ctn_corps
+    calibration:
+      b_constant: 3950
+      reference_temperature: 25°C
+      reference_resistance: 10kOhm
+    filters:
+      # CTN absente (entrée tirée à 3,3 V) ou en court-circuit : « inconnu » plutôt qu'une valeur fausse
+      - lambda: |-
+          float v = id(v_ctn_corps).state;
+          if (isnan(v) || v > 3.15f || v < 0.05f) return NAN;
+          return x;
+
+  # potentiomètre TEMP (PT2) : 0 à 3,0 V ; ignoré si les potentiomètres sont verrouillés
+  - platform: adc
+    id: v_bouton_temp
+    pin: GPIO3
+    attenuation: 12db
+    update_interval: 500ms
+    internal: true
+    filters:
+      - sliding_window_moving_average:
+          window_size: 4
+          send_every: 2
+    on_value:
+      then:
+        - lambda: |-
+            float f = std::min(std::max(x / 3.0f, 0.0f), 1.0f);
+            if (${inverser_temp}) f = 1.0f - f;
+            float c = ${temp_bouton_min} + f * (${temp_bouton_max} - ${temp_bouton_min});
+            c = roundf(c * 2.0f) / 2.0f;
+            // première lecture ou verrouillage : on retient la position sans rien changer
+            if (id(dernier_temp_bouton) < -50.0f || id(verrouillage).state) {
+              id(dernier_temp_bouton) = c;
+              return;
+            }
+            if (fabsf(c - id(dernier_temp_bouton)) >= 0.5f) {
+              id(dernier_temp_bouton) = c;
+              auto appel = id(consigne_confort).make_call();
+              appel.set_value(c);
+              appel.perform();
+            }
+
+  # potentiomètre MODE (PT1) : 5 zones = Arrêt, Hors-gel, Éco, Confort, Auto (à caler sur les repères)
+  - platform: adc
+    id: v_bouton_mode
+    pin: GPIO2
+    attenuation: 12db
+    update_interval: 500ms
+    internal: true
+    filters:
+      - sliding_window_moving_average:
+          window_size: 4
+          send_every: 2
+    on_value:
+      then:
+        - lambda: |-
+            float f = std::min(std::max(x / 3.0f, 0.0f), 1.0f);
+            if (${inverser_mode}) f = 1.0f - f;
+            int zone = std::min((int) (f * 5.0f), 4);
+            if (id(dernier_mode_bouton) < 0 || id(verrouillage).state) {
+              id(dernier_mode_bouton) = zone;
+              return;
+            }
+            // hystérésis : le bouton doit être bien entré dans la nouvelle zone
+            float centre = (zone + 0.5f) / 5.0f;
+            if (zone != id(dernier_mode_bouton) && fabsf(f - centre) < 0.07f) {
+              id(dernier_mode_bouton) = zone;
+              static const char *const MODES[] = {"Arrêt", "Hors-gel", "Éco", "Confort", "Auto (fil pilote)"};
+              auto appel = id(mode_radiateur).make_call();
+              appel.set_option(MODES[zone]);
+              appel.perform();
+            }
+
+  # fil pilote : impulsions des optocoupleurs U4 / U5, actives à 0 (50 Hz = 3000 impulsions/min)
+  - platform: pulse_counter
+    id: fp_pos
+    pin:
+      number: GPIO18           # alternance + ; rappel externe R6 10 kΩ
+      mode:
+        input: true
+    count_mode:
+      rising_edge: DISABLE
+      falling_edge: INCREMENT
+    internal_filter: 13us
+    update_interval: 1s
+    internal: true
+  - platform: pulse_counter
+    id: fp_neg
+    pin:
+      number: GPIO19           # alternance − ; rappel externe R7 10 kΩ
+      mode:
+        input: true
+    count_mode:
+      rising_edge: DISABLE
+      falling_edge: INCREMENT
+    internal_filter: 13us
+    update_interval: 1s
+    internal: true
+
+  - platform: internal_temperature
+    name: "Température de la carte"
+    entity_category: diagnostic
+  - platform: wifi_signal
+    name: "Signal Wi-Fi"
+    update_interval: 60s
+    entity_category: diagnostic
+  - platform: uptime
+    name: "Durée de fonctionnement"
+    entity_category: diagnostic
+
+# -------------------------------------------------------------------- thermostat
+climate:
+  - platform: thermostat
+    id: regulation               # « thermostat » est un nom réservé
+    name: None
+    sensor: temp_amb
+    # bain d'huile : forte inertie. Ces durées gardent l'affichage de Home Assistant en phase avec le
+    # relais ; la garantie des 5 min est dans « piloter_relais ».
+    min_heating_off_time: ${duree_mini_relais_min}min
+    min_heating_run_time: ${duree_mini_relais_min}min
+    min_idle_time: 30s
+    startup_delay: true
+    heat_deadband: 0.3°C
+    heat_overrun: 0.2°C
+    heat_action:
+      - lambda: 'id(demande_chauffe) = true;'
+      - script.execute: piloter_relais
+    idle_action:
+      - lambda: 'id(demande_chauffe) = false;'
+      - script.execute: piloter_relais
+    default_preset: Confort
+    preset:
+      - name: Confort
+        default_target_temperature_low: 19 °C
+    visual:
+      min_temperature: 7
+      max_temperature: 30
+      temperature_step: 0.5
+    on_control:
+      - lambda: |-
+          if (id(appel_interne)) return;      // commande envoyée par ce programme
+          // commande venant de Home Assistant, d'Alexa ou de la page web
+          if (x.get_mode().has_value()) {
+            auto m = *x.get_mode();
+            if (m == climate::CLIMATE_MODE_OFF) {
+              if (id(boost).state) id(boost).turn_off();
+              auto appel = id(mode_radiateur).make_call();
+              appel.set_option("Arrêt");
+              appel.perform();
+            } else if (id(etat_code) == 2 && id(ordre_fp) != 5) {   // remise en marche
+              auto appel = id(mode_radiateur).make_call();
+              appel.set_option("Auto (fil pilote)");
+              appel.perform();
+            }
+          }
+          if (x.get_target_temperature().has_value()) {
+            float t = *x.get_target_temperature();
+            if (id(etat_code) == 0) {          // Confort (-1, -2, Boost) : nouvelle consigne confort
+              auto appel = id(consigne_confort).make_call();
+              appel.set_value(std::min(std::max(t + id(decalage), 7.0f), 30.0f));
+              appel.perform();
+            } else if (id(etat_code) == 1) {   // Éco ou Hors-gel : dérogation
+              id(derogation) = true;
+              id(consigne_derog) = t;
+            }
+          }
+          // remet tout en cohérence après la commande (délestage prioritaire, etc.)
+          id(reappliquer).execute();
+
+# -------------------------------------------------------------------- logique
+script:
+  # SEUL endroit qui ferme le relais. Appelé toutes les secondes et à chaque changement de demande.
+  - id: piloter_relais
+    mode: single
+    then:
+      - lambda: |-
+          // >>> PILOTER_RELAIS (bloc testé par essais/test_relais.py)
+          const uint32_t MINI = ${duree_mini_relais_min} * 60000UL;
+          const uint32_t t = millis();
+          const bool arret = id(etat_code) == 2;
+          bool cible = id(relais_ferme);
+          if (id(defaut_actif)) cible = false;                          // sécurité : immédiat
+          else if (arret && ${arret_immediat}) cible = false;           // réglage « arret_immediat »
+          else if (t - id(relais_depuis) >= MINI) cible = id(demande_chauffe) && !arret;
+          if (cible != id(relais_ferme)) {
+            id(relais_ferme) = cible;
+            id(relais_depuis) = t;
+            id(chauffe).publish_state(cible);
+            ESP_LOGI("relais", "RL1 %s", cible ? "fermé : chauffe" : "ouvert");
+          }
+          if (cible) id(sortie_relais).turn_on();
+          else id(sortie_relais).turn_off();
+          // <<< PILOTER_RELAIS
+
+  # coupure immédiate (mise à jour, redémarrage) ; la reprise attend 5 min
+  - id: couper_relais
+    mode: single
+    then:
+      - lambda: |-
+          // >>> COUPER_RELAIS
+          id(sortie_relais).turn_off();
+          id(relais_ferme) = false;
+          id(relais_depuis) = millis();
+          id(chauffe).publish_state(false);
+          // <<< COUPER_RELAIS
+
+  # calcule la consigne effective (mode, fil pilote, Boost, dérogations) et la donne au thermostat
+  - id: appliquer
+    mode: queued
+    then:
+      - lambda: |-
+          float c = id(consigne_confort).state;
+          if (isnan(c)) c = 19.0f;
+          auto idx = id(mode_radiateur).active_index();
+          int m = idx.has_value() ? (int) *idx : 0;   // 0 Auto, 1 Confort, 2 Éco, 3 Hors-gel, 4 Arrêt
+          int o = id(ordre_fp);
+          bool derog_loc = (m == 0 && o != 5 && id(derog_locale) >= 0);
+          int oe = derog_loc ? id(derog_locale) : o;   // ordre effectif en mode Auto
+          bool arret = false;
+          float cible = c;
+          float dec = 0.0f;
+          int code = 0;
+          std::string etat = "Confort";
+          std::string court;                           // vide : même texte sur l'écran
+          if (o == 5) { arret = true; code = 2; etat = "Arrêt par le fil pilote (délestage)"; court = "Délestage"; }
+          else if (id(boost).state) { dec = -${ecart_boost}; cible = c + ${ecart_boost}; etat = "Boost"; }
+          else if (m == 4) { arret = true; code = 2; etat = "Arrêt"; }
+          else if (m == 3 || (m == 0 && oe == 4)) { cible = 7.0f; code = 1; etat = "Hors-gel"; }
+          else if (m == 2 || (m == 0 && oe == 3)) { cible = c - 3.5f; code = 1; etat = "Éco"; }
+          else if (m == 0 && oe == 1) { dec = 1.0f; cible = c - 1.0f; etat = "Confort -1 °C"; }
+          else if (m == 0 && oe == 2) { dec = 2.0f; cible = c - 2.0f; etat = "Confort -2 °C"; }
+          if (court.empty()) court = etat;
+          if (code == 1 && id(derogation)) {
+            cible = id(consigne_derog);
+            etat = "Dérogation (Home Assistant)";
+            court = "Dérogation";
+          } else if (derog_loc && !id(boost).state) {
+            court = etat + " (dérog.)";
+            etat = std::string("Dérogation : ") + etat;
+          }
+          if (id(defaut_actif)) {
+            static const char *const CAUSES[] = {"", "sonde d'ambiance", "surchauffe du corps",
+                                                 "CTN du corps en court-circuit"};
+            etat = std::string("DÉFAUT, chauffe coupée : ") + CAUSES[id(cause_defaut)];
+          }
+          if (id(alerte_colle)) etat = "ALERTE : relais collé, couper le radiateur au disjoncteur";
+          id(decalage) = dec;
+          id(etat_code) = code;
+          id(etat_court) = court;
+          cible = std::min(std::max(cible, 7.0f), 30.0f);
+          id(appel_interne) = true;
+          auto appel = id(regulation).make_call();
+          appel.set_mode(arret ? climate::CLIMATE_MODE_OFF : climate::CLIMATE_MODE_HEAT);
+          if (!arret) appel.set_target_temperature(cible);
+          appel.perform();
+          id(appel_interne) = false;
+          id(txt_etat).publish_state(etat);
+          id(piloter_relais).execute();
+
+  - id: reappliquer
+    mode: restart
+    then:
+      - delay: 200ms
+      - script.execute: appliquer
+
+  - id: minuterie_boost
+    mode: restart
+    then:
+      - delay: ${duree_boost}
+      - switch.turn_off: boost
+
+  # alerte critique : écran rouge clignotant, voyant rouge, entité et notification Home Assistant
+  - id: alerter_relais_colle
+    mode: single
+    then:
+      - lambda: |-
+          ESP_LOGE("relais", "RL1 commandé ouvert mais la température monte : relais collé ?");
+          id(notif_a_envoyer) = true;
+          id(relais_colle).publish_state(true);
+      - light.turn_on:
+          id: retroeclairage
+          brightness: 100%
+      - script.execute: appliquer
+
+  # l'alerte reste affichée jusqu'à l'acquittement ou au redémarrage ; la surveillance repart de zéro
+  - id: acquitter_relais_colle
+    mode: single
+    then:
+      - if:
+          condition:
+            lambda: 'return id(alerte_colle);'
+          then:
+            - light.turn_on:
+                id: retroeclairage
+                brightness: ${luminosite_ecran}
+      - lambda: |-
+          id(alerte_colle) = false;
+          id(notif_a_envoyer) = false;
+          id(corps_min) = NAN;
+          id(nb_releves) = 0;
+          id(relais_colle).publish_state(false);
+      - script.execute: appliquer
+
+interval:
+  # décodage du fil pilote (toutes les secondes)
+  # Les deux compteurs et cette boucle ne sont pas synchrones : à chaque changement, une seconde peut
+  # mêler deux états. Hors-gel, Arrêt et le retour au Confort doivent donc être vus 2 s de suite, et une
+  # salve de 3 s ou 7 s ne compte que si l'ordre en cours est Confort, Confort -1 ou Confort -2.
+  - interval: 1s
+    then:
+      - lambda: |-
+          const float SEUIL = 600.0f;           // impulsions/min (50 Hz = 3000)
+          float p = id(fp_pos).state, n = id(fp_neg).state;
+          bool pos = !isnan(p) && p > SEUIL;
+          bool neg = !isnan(n) && n > SEUIL;
+          int ordre = id(ordre_fp);
+          if (pos && neg) {                      // alternance complète
+            id(duree_sinus)++;
+            id(candidat) = -1;
+            id(confirmations) = 0;
+            if (id(duree_sinus) >= 12) ordre = 3;                       // permanente : Éco
+          } else {
+            if (id(duree_sinus) > 0) {           // fin d'une salve
+              int d = id(duree_sinus);
+              bool famille_confort = ordre <= 2;
+              if (famille_confort && d >= 2 && d <= 5) { ordre = 1; id(depuis_salve) = 0; }        // 3 s
+              else if (famille_confort && d >= 6 && d <= 10) { ordre = 2; id(depuis_salve) = 0; }  // 7 s
+              id(duree_sinus) = 0;
+            }
+            if (id(depuis_salve) < 100000) id(depuis_salve)++;
+            int c;
+            if (neg && !pos) c = 4;                                     // Hors-gel
+            else if (pos && !neg) c = 5;                                // Arrêt (délestage)
+            else c = ((ordre == 1 || ordre == 2) && id(depuis_salve) <= 320) ? ordre : 0;   // Confort
+            if (c == ordre) {
+              id(candidat) = -1;
+              id(confirmations) = 0;
+            } else if (c == id(candidat)) {
+              id(confirmations)++;
+              if (id(confirmations) >= 2) {
+                ordre = c;
+                id(candidat) = -1;
+                id(confirmations) = 0;
+              }
+            } else {
+              id(candidat) = c;
+              id(confirmations) = 1;
+            }
+          }
+          if (ordre != id(ordre_fp)) {
+            id(ordre_fp) = ordre;
+            id(derogation) = false;
+            id(derog_locale) = -1;
+            static const char *const NOMS[] = {"Confort", "Confort -1 °C", "Confort -2 °C",
+                                               "Éco", "Hors-gel", "Arrêt (délestage)"};
+            id(txt_ordre_fp).publish_state(NOMS[ordre]);
+            id(appliquer).execute();
+          }
+
+  # sécurités (toutes les secondes), puis commande du relais
+  - interval: 1s
+    then:
+      - lambda: |-
+          // >>> SECURITES (bloc testé par essais/test_relais.py)
+          const uint32_t t = millis();
+          if (t >= 20000) {                      // laisse le temps aux sondes de démarrer (relais ouvert)
+            // contrôle sur la valeur BRUTE de la sonde (sans la correction réglable) : une CTN débranchée
+            // sature l'entrée et se lit sous -10 °C ; une DS18B20 absente donne NaN
+            const float tb = id(temp_sonde).state;
+            const float tc = id(temp_corps).state;       // NaN si la CTN du corps est absente
+            const float vc = id(v_ctn_corps).state;
+            const bool figee = t - id(derniere_sonde) > 60000UL;   // plus aucune mesure depuis 1 min
+            const bool sonde_ok = !isnan(tb) && tb > -10.0f && tb < 60.0f && !figee &&
+                                  !isnan(id(temp_amb).state);
+            // une surchauffe ne s'efface que sur une mesure valide sous le seuil de réarmement
+            if (!isnan(tc)) id(surchauffe) = id(surchauffe) ? tc >= ${rearmement_corps} : tc >= ${limite_corps};
+            const bool court_circuit = !isnan(vc) && vc < 0.05f;
+            const int cause = id(surchauffe) ? 2 : court_circuit ? 3 : !sonde_ok ? 1 : 0;
+            if (cause != id(cause_defaut) || !id(defaut).has_state()) {
+              id(cause_defaut) = cause;
+              id(defaut_actif) = cause != 0;
+              if (cause != 0) ESP_LOGW("securite", "Défaut %d : sonde %.1f °C (brute), corps %.1f °C : chauffe coupée", cause, tb, tc);
+              id(piloter_relais).execute();      // ouvre le relais avant toute autre chose
+              id(defaut).publish_state(cause != 0);
+              id(appliquer).execute();
+            }
+          }
+          id(piloter_relais).execute();
+          // <<< SECURITES
+
+  # relais collé (toutes les 10 s) : RL1 commandé ouvert, mais la température continue de monter
+  - interval: 10s
+    then:
+      - lambda: |-
+          // >>> RELAIS_COLLE (bloc testé par essais/test_relais.py)
+          static float releves[12];              // ambiance, un relevé toutes les 5 min : 1 h glissante
+          static uint32_t dernier_releve = 0;
+          const uint32_t t = millis();
+          if (id(relais_ferme) || t - id(relais_depuis) < ${delai_relais_colle_min} * 60000UL) {
+            id(corps_min) = NAN;                 // relais fermé, ou ouvert depuis trop peu de temps
+            id(nb_releves) = 0;
+            return;
+          }
+          if (id(alerte_colle)) return;          // déjà signalé, en attente d'acquittement
+          const float ta = id(temp_amb).state;
+          const float tc = id(temp_corps).state;
+          bool colle = false;
+          if (!isnan(tc)) {
+            // le corps doit remonter ET être nettement plus chaud que la pièce (sinon : soleil, été)
+            if (isnan(id(corps_min)) || tc < id(corps_min)) id(corps_min) = tc;
+            colle = tc >= id(corps_min) + ${hausse_corps} && (isnan(ta) || tc >= ta + 10.0f);
+            id(colle_vu_corps) = true;
+          } else if (!isnan(ta)) {
+            if (id(nb_releves) == 0 || t - dernier_releve >= 300000UL) {
+              releves[id(nb_releves) % 12] = ta;
+              id(nb_releves)++;
+              dernier_releve = t;
+            }
+            float mini = ta;
+            for (int i = 0; i < std::min(id(nb_releves), 12); i++) mini = std::min(mini, releves[i]);
+            colle = ta >= mini + ${hausse_ambiance} && ta >= id(regulation).target_temperature + ${hausse_ambiance};
+            id(colle_vu_corps) = false;
+          }
+          if (colle) {
+            id(alerte_colle) = true;
+            id(alerter_relais_colle).execute();
+          }
+          // <<< RELAIS_COLLE
+      # notification envoyée dès que Home Assistant est connecté
+      - if:
+          condition:
+            and:
+              - lambda: 'return id(notif_a_envoyer);'
+              - api.connected:
+                  state_subscription_only: true
+          then:
+            - homeassistant.action:
+                action: persistent_notification.create
+                data:
+                  notification_id: ${nom}_relais_colle
+                  title: "${nom_affiche} : relais collé"
+                  message: !lambda |-
+                    return id(colle_vu_corps)
+                      ? "Le relais RL1 est commandé ouvert, mais le corps du radiateur continue de chauffer. Coupez le radiateur au disjoncteur et remplacez le relais."
+                      : "Le relais RL1 est commandé ouvert, mais la pièce continue de chauffer. Si ce n'est ni le soleil ni un autre chauffage, coupez le radiateur au disjoncteur et remplacez le relais.";
+            - lambda: 'id(notif_a_envoyer) = false;'
+
+  # voyants (toutes les 100 ms)
+  - interval: 100ms
+    then:
+      - lambda: |-
+          static uint32_t n = 0;
+          n++;
+          id(eclat) = (n % 10) < 5;
+          bool ap = wifi::global_wifi_component->is_ap_active();
+          bool wifi_ok = wifi::global_wifi_component->is_connected();
+          bool ha_ok = id(serveur_api).is_connected();
+          bool vert;
+          if (ap) vert = (n % 2) == 0;                 // rapide : point d'accès de secours
+          else if (wifi_ok && ha_ok) vert = true;      // fixe : Home Assistant connecté
+          else if (wifi_ok) vert = (n % 20) < 10;      // lent : Wi-Fi sans Home Assistant
+          else vert = false;                           // éteint : pas de Wi-Fi
+          if (vert) id(sortie_led_wifi).turn_on();
+          else id(sortie_led_wifi).turn_off();
+          bool rouge = (id(defaut_actif) || id(alerte_colle)) ? ((n % 2) == 0) : id(relais_ferme);
+          if (rouge) id(sortie_led_chauffe).turn_on();
+          else id(sortie_led_chauffe).turn_off();
+
+  # écran d'alerte : clignote à 1 Hz (l'écran normal est redessiné toutes les 2 s)
+  - interval: 500ms
+    then:
+      - if:
+          condition:
+            lambda: 'return id(alerte_colle);'
+          then:
+            - component.update: ecran
+
+# -------------------------------------------------------------------- écran ST7789 172 × 320 (J5 ou J6)
+spi:
+  clk_pin: GPIO6
+  mosi_pin: GPIO7
+
+font:
+  - file: "gfonts://Roboto@500"
+    id: police_geante
+    size: 66
+    glyphs: "0123456789,-"
+  - file: "gfonts://Roboto@500"
+    id: police_grande
+    size: 30
+    glyphsets: [GF_Latin_Core]
+    ignore_missing_glyphs: true
+  - file: "gfonts://Roboto@500"
+    id: police_texte
+    size: 18
+    glyphsets: [GF_Latin_Core]
+    ignore_missing_glyphs: true
+
+display:
+  - platform: mipi_spi
+    id: ecran
+    model: ST7789V
+    cs_pin: GPIO10
+    dc_pin:
+      number: GPIO15
+      ignore_strapping_warning: true   # ne choisit que la source JTAG au démarrage ; sans effet ici
+    reset_pin: GPIO21
+    dimensions:
+      width: 172
+      height: 320
+      offset_width: 34
+      offset_height: 0
+    rotation: ${rotation_ecran}
+    invert_colors: true                # dalle IPS ; si les couleurs sont en négatif : false
+    color_order: BGR                   # si le rouge et le bleu sont échangés : RGB
+    data_rate: 20MHz
+    buffer_size: 25%
+    update_interval: 2s
+    lambda: |-
+      const Color NOIR(0, 0, 0), BLANC(255, 255, 255), GRIS(150, 150, 150), FONCE(55, 60, 70);
+      const Color ROUGE(220, 0, 0), ORANGE(255, 110, 0), JAUNE(255, 200, 0), VERT(0, 190, 80);
+      const int L = it.get_width(), X = L / 2;
+      auto centre = display::TextAlign::CENTER;
+
+      // --- alerte critique : tout l'écran, rouge clignotant
+      if (id(alerte_colle)) {
+        it.fill(id(eclat) ? ROUGE : NOIR);
+        it.print(X, 60, id(police_grande), BLANC, centre, "ALERTE");
+        it.print(X, 110, id(police_grande), BLANC, centre, "RELAIS");
+        it.print(X, 145, id(police_grande), BLANC, centre, "COLLÉ");
+        it.print(X, 205, id(police_texte), BLANC, centre, "Couper le");
+        it.print(X, 228, id(police_texte), BLANC, centre, "radiateur au");
+        it.print(X, 251, id(police_texte), BLANC, centre, "disjoncteur");
+        return;
+      }
+
+      // virgule décimale
+      auto nombre = [](float v) {
+        char s[12];
+        snprintf(s, sizeof(s), "%.1f", v);
+        for (char *p = s; *p; p++) if (*p == '.') *p = ',';
+        return std::string(s);
+      };
+
+      it.fill(NOIR);
+
+      // --- bandeau : connexion
+      bool wifi_ok = wifi::global_wifi_component->is_connected();
+      bool ha_ok = id(serveur_api).is_connected();
+      const char *lien = ha_ok ? "Home Assistant" : wifi_ok ? "Wi-Fi seul"
+                         : wifi::global_wifi_component->is_ap_active() ? "Point d'accès" : "Hors ligne";
+      it.print(X, 18, id(police_texte), ha_ok ? VERT : GRIS, centre, lien);
+      it.horizontal_line(10, 36, L - 20, FONCE);
+
+      // --- température de la pièce
+      float ta = id(temp_amb).state;
+      it.print(X, 84, id(police_geante), BLANC, centre, isnan(ta) ? "--" : nombre(ta).c_str());
+      it.print(X, 128, id(police_texte), GRIS, centre, "°C dans la pièce");
+
+      // --- consigne
+      it.horizontal_line(10, 148, L - 20, FONCE);
+      it.print(X, 166, id(police_texte), GRIS, centre, "Consigne");
+      if (id(etat_code) == 2) it.print(X, 196, id(police_grande), GRIS, centre, "Arrêt");
+      else it.printf(X, 196, id(police_grande), BLANC, centre, "%s °C",
+                     nombre(id(regulation).target_temperature).c_str());
+
+      // --- état du relais
+      const char *texte = "VEILLE";
+      Color fond = FONCE, encre = BLANC;
+      if (id(defaut_actif)) { texte = "DÉFAUT"; fond = ROUGE; }
+      else if (id(relais_ferme)) { texte = "CHAUFFE"; fond = ORANGE; encre = NOIR; }
+      else if (id(demande_chauffe) && id(etat_code) != 2) { texte = "ATTENTE"; fond = JAUNE; encre = NOIR; }
+      it.filled_rectangle(10, 222, L - 20, 38, fond);
+      it.print(X, 241, id(police_grande), encre, centre, texte);
+
+      // --- mode, ou cause du défaut
+      static const char *const CAUSES[] = {"", "Sonde ambiance", "Corps trop chaud", "CTN corps : court-c."};
+      it.print(X, 280, id(police_texte), BLANC, centre,
+               id(defaut_actif) ? CAUSES[id(cause_defaut)] : id(etat_court).c_str());
+      float tc = id(temp_corps).state;
+      if (!isnan(tc)) it.printf(X, 304, id(police_texte), GRIS, centre, "Corps %.0f °C", tc);
